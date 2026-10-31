@@ -1,3 +1,5 @@
+
+import TierUpCelebration from '../components/TierUpCelebration';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -67,15 +69,18 @@ export default function Profile() {
   const [clientJobs, setClientJobs] = useState<ClientJob[]>([]);
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [completedCount, setCompletedCount] = useState(0);
+  const [celebrateTier, setCelebrateTier] = useState<number | null>(null);
 
   useEffect(() => {
     api.get<ProfileData>('/profile/me')
       .then(res => {
         setProfile(res.data);
+
         if (res.data.role === 'MENTOR') {
           navigate('/mentor');
           return;
         }
+
         if (res.data.role === 'FRESHER') {
           api.get('/jobs').then(r => {
             const data = r.data as { jobs: Job[] | Record<string, Job> };
@@ -104,6 +109,19 @@ export default function Profile() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!profile || profile.role !== 'FRESHER' || !profile.tier) return;
+
+    const key = `freshfly_last_tier_${profile.id}`;
+    const last = Number(localStorage.getItem(key) || 0);
+
+    if (last && profile.tier > last) {
+      setCelebrateTier(profile.tier);
+    }
+
+    localStorage.setItem(key, String(profile.tier));
+  }, [profile]);
 
   if (loading) return <div className="profile-loading">Loading your dashboard...</div>;
   if (!profile) return null;
@@ -337,6 +355,13 @@ export default function Profile() {
           </>
         )}
       </div>
+
+      {celebrateTier && (
+        <TierUpCelebration
+          tier={celebrateTier}
+          onClose={() => setCelebrateTier(null)}
+        />
+      )}
     </PageLayout>
   );
 }
