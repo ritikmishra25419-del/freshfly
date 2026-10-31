@@ -1,3 +1,4 @@
+import { sanitize } from "../utils/sanitize";
 import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
@@ -38,11 +39,11 @@ export const createPost = async (req: AuthRequest, res: Response) => {
 
     const post = await prisma.post.create({
       data: {
-        userId: req.userId!,
-        title,
-        content,
-        type: type || "DISCUSSION",
-      },
+      userId: req.userId!,
+      title: sanitize(title),
+      content: sanitize(content),
+      type: type || "DISCUSSION",
+},
       include: {
   user: { select: { id: true, name: true, role: { select: { name: true } }, profile: { select: { tier: true } } } },
   comments: { include: { user: { select: { id: true, name: true } } } },
@@ -73,7 +74,7 @@ export const addComment = async (req: AuthRequest, res: Response) => {
       data: {
         postId,
         userId: req.userId!,
-        content: content.trim(),
+        content: sanitize(content),
       },
       include: { user: { select: { id: true, name: true } } },
     });
