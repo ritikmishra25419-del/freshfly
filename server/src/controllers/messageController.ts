@@ -1,3 +1,4 @@
+import { sanitize } from "../utils/sanitize";
 import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
@@ -103,7 +104,7 @@ export const sendMessage = async (req: AuthRequest, res: Response) => {
       data: {
         conversationId,
         senderId: req.userId!,
-        content: content.trim(),
+        content: sanitize(content),
       },
       include: {
         sender: { select: { id: true, name: true } },
