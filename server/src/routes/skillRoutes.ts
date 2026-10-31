@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getAllSkills,
   getMySkills,
+  getUserSkills,
   addSkill,
   removeSkill,
   getSkillQuestions,
@@ -13,6 +14,7 @@ const router = Router();
 
 router.get("/", requireAuth, getAllSkills);
 router.get("/my", requireAuth, getMySkills);
+router.get("/user/:userId", requireAuth, getUserSkills);
 router.post("/add", requireAuth, addSkill);
 router.delete("/:id", requireAuth, removeSkill);
 router.get("/:skillId/questions", requireAuth, getSkillQuestions);

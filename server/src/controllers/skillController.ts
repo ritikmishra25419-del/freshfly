@@ -158,3 +158,22 @@ export const submitAssessment = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: "Something went wrong." });
   }
 };
+export const getUserSkills = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    if (Number.isNaN(userId)) {
+      return res.status(400).json({ message: "Invalid user id." });
+    }
+
+    const userSkills = await prisma.userSkill.findMany({
+      where: { userId },
+      include: { skill: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json({ skills: userSkills });
+  } catch (err) {
+    console.error("Get user skills error:", err);
+    res.status(500).json({ message: "Something went wrong." });
+  }
+};
