@@ -155,13 +155,19 @@ async function checkAndUpgradeTier(fresherId: number) {
       newTier = 3;
     }
 
-    if (newTier !== profile.tier) {
-      await prisma.profile.update({
-        where: { userId: fresherId },
-        data: { tier: newTier },
-      });
-      console.log(`Fresher ${fresherId} upgraded to Tier ${newTier}`);
-    }
+       if (newTier !== profile.tier) {
+  await prisma.profile.update({
+    where: { userId: fresherId },
+    data: { tier: newTier },
+  });
+  await createNotification(
+    fresherId,
+    'TIER_UPGRADE',
+    `🚀 You reached Tier ${newTier}!`,
+    `Congratulations! Your completed jobs and mentor reviews have unlocked Tier ${newTier}. New jobs are now open to you.`,
+    '/profile'
+  );
+}
   } catch (err) {
     console.error("Tier check error:", err);
   }
