@@ -22,6 +22,7 @@ const typeIcon: Record<string, string> = {
   TIER_UPGRADE: '🚀',
   NEW_APPLICANT: '👤',
   JOB_POSTED: '💼',
+  BADGE_EARNED: '🏆',
 };
 
 export default function Notifications() {

@@ -18,6 +18,7 @@ import Community from './pages/Community';
 import VerifyEmail from './pages/VerifyEmail';
 import ResetPassword from './pages/ResetPassword';
 import Skills from './pages/Skills';
+import Badges from './pages/Badges';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -79,6 +80,10 @@ function App() {
                   <ProtectedRoute><ErrorBoundary><Community /></ErrorBoundary></ProtectedRoute>
                 } />
                 <Route path="*" element={<Navigate to="/" replace />} />
+
+                  <Route path="/badges" element={
+  <ProtectedRoute><ErrorBoundary><Badges /></ErrorBoundary></ProtectedRoute>
+} />
               </Routes>
             </ErrorBoundary>
           </BrowserRouter>
