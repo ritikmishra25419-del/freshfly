@@ -1,8 +1,9 @@
-import { createConversation } from "./messageController";
-import { createNotification } from "./notificationController";
 import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
+import { createNotification } from "./notificationController";
+import { createConversation } from "./messageController";
+import { awardBadge, checkJobMilestones } from "../services/badgeService";
 
 export const applyToJob = async (req: AuthRequest, res: Response) => {
   try {
@@ -20,12 +21,16 @@ export const applyToJob = async (req: AuthRequest, res: Response) => {
 
     const job = await prisma.job.findUnique({ where: { id: jobId } });
     if (!job) return res.status(404).json({ message: "Job not found." });
-    if (job.status !== "OPEN") return res.status(400).json({ message: "This job is no longer open." });
+    if (job.status !== "OPEN") {
+      return res.status(400).json({ message: "This job is no longer open." });
+    }
 
     const existing = await prisma.application.findUnique({
       where: { jobId_fresherId: { jobId, fresherId: req.userId! } },
     });
-    if (existing) return res.status(409).json({ message: "You already applied to this job." });
+    if (existing) {
+      return res.status(409).json({ message: "You already applied to this job." });
+    }
 
     const application = await prisma.application.create({
       data: { jobId, fresherId: req.userId!, coverLetter },
@@ -36,12 +41,15 @@ export const applyToJob = async (req: AuthRequest, res: Response) => {
     });
 
     await createNotification(
-  job.clientId,
-  'NEW_APPLICANT',
-  '👤 New applicant!',
-  `Someone applied to your job "${job.title}". Review their application now.`,
-  '/applications'
-);
+      job.clientId,
+      "NEW_APPLICANT",
+      "👤 New applicant!",
+      `Someone applied to your job "${job.title}". Review their application now.`,
+      "/applications"
+    );
+
+    // BADGE: first application
+    await awardBadge(req.userId!, "FIRST_APPLICATION");
 
     res.status(201).json({ message: "Application submitted.", application });
   } catch (err) {
@@ -57,7 +65,10 @@ export const getMyApplications = async (req: AuthRequest, res: Response) => {
       include: {
         job: {
           select: {
-            id: true, title: true, budget: true, skills: true,
+            id: true,
+            title: true,
+            budget: true,
+            skills: true,
             client: { select: { id: true, name: true } },
           },
         },
@@ -80,7 +91,9 @@ export const getJobApplications = async (req: AuthRequest, res: Response) => {
     const job = await prisma.job.findUnique({ where: { id: jobId } });
     if (!job) return res.status(404).json({ message: "Job not found." });
     if (job.clientId !== req.userId) {
-      return res.status(403).json({ message: "You can only view applications for your own jobs." });
+      return res
+        .status(403)
+        .json({ message: "You can only view applications for your own jobs." });
     }
 
     const applications = await prisma.application.findMany({
@@ -88,7 +101,9 @@ export const getJobApplications = async (req: AuthRequest, res: Response) => {
       include: {
         fresher: {
           select: {
-            id: true, name: true, email: true,
+            id: true,
+            name: true,
+            email: true,
             profile: { select: { tier: true, bio: true, hourlyRate: true } },
           },
         },
@@ -121,7 +136,9 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
 
     if (!application) return res.status(404).json({ message: "Application not found." });
     if (application.job.clientId !== req.userId) {
-      return res.status(403).json({ message: "You can only update applications for your own jobs." });
+      return res
+        .status(403)
+        .json({ message: "You can only update applications for your own jobs." });
     }
 
     const updated = await prisma.application.update({
@@ -133,36 +150,34 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
       },
     });
 
-    if (status === 'ACCEPTED') {
- await createNotification(
-  updated.fresher.id,
-  'APPLICATION_ACCEPTED',
-  '🎉 Application accepted!',
-  `Your application for "${updated.job.title}" has been accepted. Get ready to start work!`,
-  '/applications'
-);
-  await createConversation(
-    id,
-    updated.fresher.id,
-    req.userId!
-  );
-}
-     else if (status === 'REJECTED') {
+    if (status === "ACCEPTED") {
       await createNotification(
-  updated.fresher.id,
-  'APPLICATION_REJECTED',
-  'Application update',
-  `Your application for "${updated.job.title}" was not selected this time. Keep applying!`,
-  '/applications'
-);
-    } else if (status === 'COMPLETED') {
+        updated.fresher.id,
+        "APPLICATION_ACCEPTED",
+        "🎉 Application accepted!",
+        `Your application for "${updated.job.title}" has been accepted. Get ready to start work!`,
+        "/applications"
+      );
+      await createConversation(id, updated.fresher.id, req.userId!);
+    } else if (status === "REJECTED") {
       await createNotification(
-  updated.fresher.id,
-  'APPLICATION_COMPLETED',
-  '✅ Job marked as completed!',
-  `"${updated.job.title}" has been marked complete. A mentor will review your work soon.`,
-  '/applications'
-);
+        updated.fresher.id,
+        "APPLICATION_REJECTED",
+        "Application update",
+        `Your application for "${updated.job.title}" was not selected this time. Keep applying!`,
+        "/applications"
+      );
+    } else if (status === "COMPLETED") {
+      await createNotification(
+        updated.fresher.id,
+        "APPLICATION_COMPLETED",
+        "✅ Job marked as completed!",
+        `"${updated.job.title}" has been marked complete. A mentor will review your work soon.`,
+        "/applications"
+      );
+
+      // BADGES: First Job (1 completed) and Five Jobs (5 completed)
+      await checkJobMilestones(updated.fresher.id);
     }
 
     res.json({ message: `Application ${status.toLowerCase()}.`, application: updated });
@@ -171,6 +186,7 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
     res.status(500).json({ message: "Something went wrong." });
   }
 };
+
 export const rateApplication = async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -189,7 +205,7 @@ export const rateApplication = async (req: AuthRequest, res: Response) => {
     if (application.job.clientId !== req.userId) {
       return res.status(403).json({ message: "You can only rate your own jobs." });
     }
-    if (application.status !== 'COMPLETED') {
+    if (application.status !== "COMPLETED") {
       return res.status(400).json({ message: "Can only rate completed applications." });
     }
     if (application.clientRating) {
@@ -203,11 +219,16 @@ export const rateApplication = async (req: AuthRequest, res: Response) => {
 
     await createNotification(
       application.fresherId,
-      'APPLICATION_COMPLETED',
-      '⭐ Client left you a rating!',
+      "APPLICATION_COMPLETED",
+      "⭐ Client left you a rating!",
       `You received a ${clientRating}-star rating from the client. Check your applications!`,
-      '/applications'
+      "/applications"
     );
+
+    // BADGE: five-star rating from a client
+    if (Number(clientRating) === 5) {
+      await awardBadge(application.fresherId, "FIVE_STAR");
+    }
 
     res.json({ message: "Rating submitted.", application: updated });
   } catch (err) {
