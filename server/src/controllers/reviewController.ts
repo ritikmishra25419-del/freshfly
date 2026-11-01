@@ -1,14 +1,17 @@
-import { createNotification } from "./notificationController";
 import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
+import { createNotification } from "./notificationController";
+import { awardBadge } from "../services/badgeService";
 
 export const submitReview = async (req: AuthRequest, res: Response) => {
   try {
     const { applicationId, rating, review } = req.body;
 
     if (!applicationId || !rating || !review) {
-      return res.status(400).json({ message: "Application ID, rating, and review are required." });
+      return res
+        .status(400)
+        .json({ message: "Application ID, rating, and review are required." });
     }
 
     if (rating < 1 || rating > 5) {
@@ -52,13 +55,22 @@ export const submitReview = async (req: AuthRequest, res: Response) => {
     });
 
     await createNotification(
-  application.fresherId,
-  'MENTOR_REVIEW',
-  '⭐ Mentor review received!',
-  `You received a ${Number(rating)}-star review from a mentor. Check your applications to see it.`,
-  '/applications'
-); 
+      application.fresherId,
+      "MENTOR_REVIEW",
+      "⭐ Mentor review received!",
+      `You received a ${Number(rating)}-star review from a mentor. Check your applications to see it.`,
+      "/applications"
+    );
 
+    // BADGES: first review, and five-star review
+    await awardBadge(application.fresherId, "FIRST_REVIEW");
+    if (Number(rating) === 5) {
+      await awardBadge(application.fresherId, "FIVE_STAR");
+    }
+
+    await checkAndUpgradeTier(application.fresherId);
+
+    res.status(201).json({ message: "Review submitted.", review: mentorReview });
   } catch (err) {
     console.error("Submit review error:", err);
     res.status(500).json({ message: "Something went wrong." });
@@ -80,9 +92,10 @@ export const getFresherReviews = async (req: AuthRequest, res: Response) => {
       orderBy: { createdAt: "desc" },
     });
 
-    const avgRating = reviews.length > 0
-      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      : 0;
+    const avgRating =
+      reviews.length > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        : 0;
 
     res.json({ reviews, avgRating: Math.round(avgRating * 10) / 10 });
   } catch (err) {
@@ -110,7 +123,8 @@ export const getPendingReviews = async (req: AuthRequest, res: Response) => {
       include: {
         fresher: {
           select: {
-            id: true, name: true,
+            id: true,
+            name: true,
             profile: { select: { tier: true } },
           },
         },
@@ -122,6 +136,32 @@ export const getPendingReviews = async (req: AuthRequest, res: Response) => {
     res.json({ applications: completedApplications });
   } catch (err) {
     console.error("Get pending reviews error:", err);
+    res.status(500).json({ message: "Something went wrong." });
+  }
+};
+
+export const getMyReviewsAsMentor = async (req: AuthRequest, res: Response) => {
+  try {
+    const reviews = await prisma.mentorReview.findMany({
+      where: { mentorId: req.userId },
+      include: {
+        fresher: {
+          select: {
+            id: true,
+            name: true,
+            profile: { select: { tier: true } },
+          },
+        },
+        application: {
+          include: { job: { select: { id: true, title: true } } },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json({ reviews });
+  } catch (err) {
+    console.error("Get mentor reviews error:", err);
     res.status(500).json({ message: "Something went wrong." });
   }
 };
@@ -143,9 +183,10 @@ async function checkAndUpgradeTier(fresherId: number) {
     });
 
     const reviewCount = reviews.length;
-    const avgRating = reviewCount > 0
-      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
-      : 0;
+    const avgRating =
+      reviewCount > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+        : 0;
 
     let newTier = profile.tier || 1;
 
@@ -155,44 +196,24 @@ async function checkAndUpgradeTier(fresherId: number) {
       newTier = 3;
     }
 
-       if (newTier !== profile.tier) {
-  await prisma.profile.update({
-    where: { userId: fresherId },
-    data: { tier: newTier },
-  });
-  await createNotification(
-    fresherId,
-    'TIER_UPGRADE',
-    `🚀 You reached Tier ${newTier}!`,
-    `Congratulations! Your completed jobs and mentor reviews have unlocked Tier ${newTier}. New jobs are now open to you.`,
-    '/profile'
-  );
-}
+    if (newTier !== profile.tier) {
+      await prisma.profile.update({
+        where: { userId: fresherId },
+        data: { tier: newTier },
+      });
+
+      await createNotification(
+        fresherId,
+        "TIER_UPGRADE",
+        `🚀 You reached Tier ${newTier}!`,
+        `Congratulations! Your completed jobs and mentor reviews have unlocked Tier ${newTier}. New jobs are now open to you.`,
+        "/profile"
+      );
+
+      // BADGES: Tier 2 / Tier 3
+      await awardBadge(fresherId, newTier === 2 ? "TIER_2" : "TIER_3");
+    }
   } catch (err) {
     console.error("Tier check error:", err);
   }
 }
-export const getMyReviewsAsMentor = async (req: AuthRequest, res: Response) => {
-  try {
-    const reviews = await prisma.mentorReview.findMany({
-      where: { mentorId: req.userId },
-      include: {
-        fresher: {
-          select: {
-            id: true, name: true,
-            profile: { select: { tier: true } },
-          },
-        },
-        application: {
-          include: { job: { select: { id: true, title: true } } },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    res.json({ reviews });
-  } catch (err) {
-    console.error('Get mentor reviews error:', err);
-    res.status(500).json({ message: 'Something went wrong.' });
-  }
-};
