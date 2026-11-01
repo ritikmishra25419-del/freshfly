@@ -1,6 +1,7 @@
 import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
+import { checkSkillBadges } from "../services/badgeService";
 
 export const getAllSkills = async (req: AuthRequest, res: Response) => {
   try {
@@ -24,6 +25,26 @@ export const getMySkills = async (req: AuthRequest, res: Response) => {
     res.json({ skills: userSkills });
   } catch (err) {
     console.error("Get my skills error:", err);
+    res.status(500).json({ message: "Something went wrong." });
+  }
+};
+
+export const getUserSkills = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    if (Number.isNaN(userId)) {
+      return res.status(400).json({ message: "Invalid user id." });
+    }
+
+    const userSkills = await prisma.userSkill.findMany({
+      where: { userId },
+      include: { skill: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json({ skills: userSkills });
+  } catch (err) {
+    console.error("Get user skills error:", err);
     res.status(500).json({ message: "Something went wrong." });
   }
 };
@@ -118,7 +139,9 @@ export const submitAssessment = async (req: AuthRequest, res: Response) => {
     });
 
     if (!userSkill) {
-      return res.status(404).json({ message: "Add this skill first before taking the test." });
+      return res
+        .status(404)
+        .json({ message: "Add this skill first before taking the test." });
     }
 
     if (userSkill.verified) {
@@ -144,6 +167,11 @@ export const submitAssessment = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    // BADGES: Verified (1 skill) and Skill Collector (3 skills)
+    if (passed) {
+      await checkSkillBadges(req.userId!);
+    }
+
     res.json({
       message: passed
         ? `🎉 You passed! ${score}% — skill verified.`
@@ -155,25 +183,6 @@ export const submitAssessment = async (req: AuthRequest, res: Response) => {
     });
   } catch (err) {
     console.error("Submit assessment error:", err);
-    res.status(500).json({ message: "Something went wrong." });
-  }
-};
-export const getUserSkills = async (req: AuthRequest, res: Response) => {
-  try {
-    const userId = Number(req.params.userId);
-    if (Number.isNaN(userId)) {
-      return res.status(400).json({ message: "Invalid user id." });
-    }
-
-    const userSkills = await prisma.userSkill.findMany({
-      where: { userId },
-      include: { skill: true },
-      orderBy: { createdAt: "desc" },
-    });
-
-    res.json({ skills: userSkills });
-  } catch (err) {
-    console.error("Get user skills error:", err);
     res.status(500).json({ message: "Something went wrong." });
   }
 };
