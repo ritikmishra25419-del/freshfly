@@ -42,6 +42,14 @@ interface UserSkill {
   skill: { name: string; category: string };
 }
 
+interface EarnedBadge {
+  id: number;
+  name: string;
+  icon: string;
+  description: string;
+  awardedAt: string;
+}
+
 const tierColor: Record<number, string> = {
   1: '#22C55E', 2: '#7C3AED', 3: '#F59E0B',
 };
@@ -55,6 +63,7 @@ export default function CareerPassport() {
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [skills, setSkills] = useState<UserSkill[]>([]);
+  const [badges, setBadges] = useState<EarnedBadge[]>([]);
   const [avgRating, setAvgRating] = useState(0);
   const [completedJobs, setCompletedJobs] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -74,12 +83,14 @@ export default function CareerPassport() {
         const prof = profileRes.data as PassportData;
         setProfile(prof);
 
-        const [portRes, reviewRes, skillsRes, appsRes] = await Promise.allSettled([
-          api.get(`/portfolio/user/${prof.id}`),
-          api.get(`/reviews/fresher/${prof.id}`),
-          api.get(`/skills/user/${prof.id}`),
-          viewingOther ? Promise.resolve(null) : api.get('/applications/my'),
-        ]);
+        const [portRes, reviewRes, skillsRes, appsRes, badgesRes] =
+          await Promise.allSettled([
+            api.get(`/portfolio/user/${prof.id}`),
+            api.get(`/reviews/fresher/${prof.id}`),
+            api.get(`/skills/user/${prof.id}`),
+            viewingOther ? Promise.resolve(null) : api.get('/applications/my'),
+            api.get(`/badges/user/${prof.id}`),
+          ]);
 
         if (portRes.status === 'fulfilled') {
           setPortfolio((portRes.value.data as { items: PortfolioItem[] }).items || []);
@@ -95,6 +106,9 @@ export default function CareerPassport() {
         if (appsRes.status === 'fulfilled' && appsRes.value) {
           const d = appsRes.value.data as { applications: { status: string }[] };
           setCompletedJobs(d.applications.filter(a => a.status === 'COMPLETED').length);
+        }
+        if (badgesRes.status === 'fulfilled') {
+          setBadges((badgesRes.value.data as { badges: EarnedBadge[] }).badges || []);
         }
       } catch (err) {
         console.error('Career passport error:', err);
@@ -202,6 +216,10 @@ export default function CareerPassport() {
                 <div className="cp-stat-num">{reviews.length}</div>
                 <div className="cp-stat-label">Mentor reviews</div>
               </div>
+              <div className="cp-stat">
+                <div className="cp-stat-num">{badges.length}</div>
+                <div className="cp-stat-label">Badges</div>
+              </div>
               {profile.hourlyRate ? (
                 <div className="cp-stat">
                   <div className="cp-stat-num">${profile.hourlyRate}</div>
@@ -211,6 +229,35 @@ export default function CareerPassport() {
             </div>
           </div>
         </div>
+
+        {badges.length > 0 && (
+          <div className="cp-section">
+            <div className="cp-section-title">🏆 Badges</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {badges.map(b => (
+                <span
+                  key={b.id}
+                  title={b.description}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: 'var(--card)',
+                    border: '1.5px solid var(--primary)',
+                    borderRadius: 100,
+                    padding: '5px 12px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <span>{b.icon}</span>
+                  {b.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {skills.length > 0 && (
           <div className="cp-section">
@@ -304,30 +351,33 @@ export default function CareerPassport() {
           </div>
         )}
 
-        {portfolio.length === 0 && reviews.length === 0 && skills.length === 0 && (
-          <div className="cp-empty-state">
-            <div className="cp-empty-icon">🪪</div>
-            <div className="cp-empty-title">
-              {isOwnPassport ? 'Your passport is just getting started' : 'Nothing here yet'}
-            </div>
-            <div className="cp-empty-sub">
-              {isOwnPassport
-                ? 'Complete jobs, verify skills, and add portfolio projects. They all show up here.'
-                : 'This fresher is just getting started on FreshFly.'}
-            </div>
-            {isOwnPassport && (
-              <div className="cp-empty-actions">
-                <button className="cp-action-btn" onClick={() => navigate('/jobs')}>
-                  Browse jobs →
-                </button>
-                <button className="cp-action-btn cp-action-btn-secondary"
-                  onClick={() => navigate('/skills')}>
-                  Verify skills →
-                </button>
+        {portfolio.length === 0 &&
+          reviews.length === 0 &&
+          skills.length === 0 &&
+          badges.length === 0 && (
+            <div className="cp-empty-state">
+              <div className="cp-empty-icon">🪪</div>
+              <div className="cp-empty-title">
+                {isOwnPassport ? 'Your passport is just getting started' : 'Nothing here yet'}
               </div>
-            )}
-          </div>
-        )}
+              <div className="cp-empty-sub">
+                {isOwnPassport
+                  ? 'Complete jobs, verify skills, and add portfolio projects. They all show up here.'
+                  : 'This fresher is just getting started on FreshFly.'}
+              </div>
+              {isOwnPassport && (
+                <div className="cp-empty-actions">
+                  <button className="cp-action-btn" onClick={() => navigate('/jobs')}>
+                    Browse jobs →
+                  </button>
+                  <button className="cp-action-btn cp-action-btn-secondary"
+                    onClick={() => navigate('/skills')}>
+                    Verify skills →
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
       </div>
     </PageLayout>
   );
