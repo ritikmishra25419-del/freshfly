@@ -54,6 +54,7 @@ sentMessages         Message[]      @relation("SentMessages")
 posts     Post[]
 comments  Comment[]
 reactions Reaction[]
+badges UserBadge[]
 
 }
 
@@ -273,4 +274,23 @@ model SkillQuestion {
   optionD       String
   correctAnswer String
   skill         Skill  @relation(fields: [skillId], references: [id])
+}
+model Badge {
+  id          Int         @id @default(autoincrement())
+  key         String      @unique
+  name        String
+  description String
+  icon        String
+  category    String
+  userBadges  UserBadge[]
+}
+
+model UserBadge {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  badgeId   Int
+  awardedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  badge     Badge    @relation(fields: [badgeId], references: [id])
+  @@unique([userId, badgeId])
 }
