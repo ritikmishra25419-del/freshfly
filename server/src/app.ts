@@ -12,6 +12,7 @@ import notificationRoutes from "./routes/notificationRoutes";
 import messageRoutes from "./routes/messageRoutes";
 import communityRoutes from "./routes/communityRoutes";
 import skillRoutes from "./routes/skillRoutes";
+import badgeRoutes from "./routes/badgeRoutes";
 
 dotenv.config();
 const app = express();
@@ -56,6 +57,7 @@ app.use("/api/portfolio", portfolioRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/community", communityRoutes);
 app.use("/api/skills", skillRoutes);
+app.use("/api/badges", badgeRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
