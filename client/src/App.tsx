@@ -19,6 +19,8 @@ import VerifyEmail from './pages/VerifyEmail';
 import ResetPassword from './pages/ResetPassword';
 import Skills from './pages/Skills';
 import Badges from './pages/Badges';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -36,6 +38,8 @@ function App() {
                 <Route path="/" element={<Landing />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
+                   <Route path="/terms" element={<Terms />} />
+                   <Route path="/privacy" element={<Privacy />} />
                 <Route path="/skills" element={
   <ProtectedRoute><ErrorBoundary><Skills /></ErrorBoundary></ProtectedRoute>
 } />
