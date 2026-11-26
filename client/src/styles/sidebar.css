@@ -114,3 +114,14 @@
     display: none;
   }
 }
+.shared-legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-bottom: 8px;
+}
+
+.shared-legal-links span:not(:nth-child(2)) { cursor: pointer; font-weight: 600; }
+.shared-legal-links span:not(:nth-child(2)):hover { color: var(--primary); }
