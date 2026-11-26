@@ -1,0 +1,48 @@
+.beta-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--primary-light);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.beta-banner-tag {
+  display: inline-block;
+  background: var(--primary);
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 100px;
+  margin-right: 8px;
+}
+
+.beta-banner a {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.beta-banner a:hover { text-decoration: underline; }
+
+.beta-banner-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+.beta-banner-close:hover { color: var(--text-primary); }
+
+@media (max-width: 768px) {
+  .beta-banner { padding: 10px 16px; }
+}
