@@ -256,11 +256,14 @@ export default function Jobs() {
                   </div>
                 </div>
                 <div className="jobs-form-group">
-                  <label>Budget (₹)</label>
+                      <label>Budget (₹), agreed directly</label>
                   <input type="number" placeholder="e.g. 5000"
                     value={postForm.budget}
                     onChange={e => setPostForm({ ...postForm, budget: e.target.value })} required />
                 </div>
+                     <div className="jobs-form-hint">
+                              FreshFly is a free beta and doesn't process payments. Agree payment terms directly with the fresher.
+                         </div>
                 <div className="jobs-form-group">
                   <label>Skills (comma separated)</label>
                   <input type="text" placeholder="e.g. React, Tailwind, Node.js"
@@ -295,6 +298,9 @@ export default function Jobs() {
                     value={coverLetter}
                     onChange={e => setCoverLetter(e.target.value)} required />
                 </div>
+                <div className="jobs-form-hint">
+                   FreshFly doesn't process payments yet. Confirm payment terms with the client before starting work.
+                 </div>
                 {applyError && <div className="jobs-form-error">{applyError}</div>}
                 <button type="submit" className="jobs-form-submit" disabled={applying}>
                   {applying ? 'Submitting...' : 'Submit application →'}
