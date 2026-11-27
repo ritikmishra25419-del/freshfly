@@ -21,6 +21,7 @@ import Skills from './pages/Skills';
 import Badges from './pages/Badges';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
+import Admin from './pages/Admin';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -87,6 +88,10 @@ function App() {
 
                   <Route path="/badges" element={
   <ProtectedRoute><ErrorBoundary><Badges /></ErrorBoundary></ProtectedRoute>
+} />                     
+
+                       <Route path="/admin" element={
+  <ProtectedRoute><ErrorBoundary><Admin /></ErrorBoundary></ProtectedRoute>
 } />
               </Routes>
             </ErrorBoundary>

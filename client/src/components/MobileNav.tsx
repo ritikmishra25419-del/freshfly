@@ -26,16 +26,23 @@ const mentorMobileNav = [
   { icon: '🔔', label: 'Alerts', path: '/notifications' },
 ];
 
+ const adminMobileNav = [
+  { icon: '🛠️', label: 'Admin', path: '/admin' },
+  { icon: '👥', label: 'Community', path: '/community' },
+  { icon: '🔔', label: 'Alerts', path: '/notifications' },
+  { icon: '⚙️', label: 'Settings', path: '/settings' },
+];
+
 export default function MobileNav() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const navItems =
-    user?.role === 'CLIENT' ? clientMobileNav :
-    user?.role === 'MENTOR' ? mentorMobileNav :
-    fresherMobileNav;
-
+  (user?.role as string) === 'ADMIN' ? adminMobileNav :
+  user?.role === 'CLIENT' ? clientMobileNav :
+  user?.role === 'MENTOR' ? mentorMobileNav :
+  fresherMobileNav;
   return (
     <div className="mobile-nav">
       {navItems.map((item) => (

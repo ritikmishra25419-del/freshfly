@@ -76,6 +76,11 @@ export default function Profile() {
       .then(res => {
         setProfile(res.data);
 
+         if ((res.data.role as string) === 'ADMIN') {
+         navigate('/admin');
+         return;
+         }
+         
         if (res.data.role === 'MENTOR') {
           navigate('/mentor');
           return;

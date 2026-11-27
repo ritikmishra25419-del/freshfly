@@ -46,18 +46,23 @@ const mentorNavItems = [
   { icon: '🔔', label: 'Notifications', path: '/notifications' },
   { icon: '⚙️', label: 'Settings', path: '/settings' },
 ];
-
+   const adminNavItems = [
+  { icon: '🛠️', label: 'Admin', path: '/admin' },
+  { icon: '👥', label: 'Community', path: '/community' },
+  { icon: '🔔', label: 'Notifications', path: '/notifications' },
+  { icon: '⚙️', label: 'Settings', path: '/settings' },
+];
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const navItems =
-    user?.role === 'CLIENT' ? clientNavItems :
-    user?.role === 'MENTOR' ? mentorNavItems :
-    fresherNavItems;
-
+ const navItems =
+  (user?.role as string) === 'ADMIN' ? adminNavItems :
+  user?.role === 'CLIENT' ? clientNavItems :
+  user?.role === 'MENTOR' ? mentorNavItems :
+  fresherNavItems;
   return (
     <div className="shared-sidebar">
       <div className="shared-sidebar-logo">FreshFly ✦</div>
@@ -104,6 +109,11 @@ export default function Sidebar() {
         >
           Log out
         </button>
+             <div className="shared-legal-links">
+             <span onClick={() => navigate('/terms')}>Terms</span>
+             <span>·</span>
+             <span onClick={() => navigate('/privacy')}>Privacy</span>
+             </div>
       </div>
     </div>
   );
