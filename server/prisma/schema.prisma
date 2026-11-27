@@ -16,6 +16,7 @@ enum RoleName {
   FRESHER
   CLIENT
   MENTOR
+  ADMIN
 }
 
 model Role {

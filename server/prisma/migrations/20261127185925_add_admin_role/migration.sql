@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `role` MODIFY `name` ENUM('FRESHER', 'CLIENT', 'MENTOR', 'ADMIN') NOT NULL;
