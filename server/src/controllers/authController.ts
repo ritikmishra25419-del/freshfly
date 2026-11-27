@@ -6,6 +6,7 @@ import prisma from "../config/prisma";
 import { sendEmail, verificationEmailHTML, resetPasswordEmailHTML } from "../utils/email";
 
 const SALT_ROUNDS = 10;
+const SIGNUP_ROLES = ["FRESHER", "CLIENT", "MENTOR"];
 
 export const signup = async (req: Request, res: Response) => {
   try {
@@ -18,6 +19,11 @@ export const signup = async (req: Request, res: Response) => {
 
     if (!name || !email || !password || !role) {
       return res.status(400).json({ message: "All fields are required." });
+    }
+
+    // Only these roles can be chosen at signup. ADMIN is assigned by script only.
+    if (!SIGNUP_ROLES.includes(role)) {
+      return res.status(400).json({ message: "Invalid role." });
     }
 
     const roleRecord = await prisma.role.findUnique({ where: { name: role } });
@@ -97,6 +103,12 @@ export const login = async (req: Request, res: Response) => {
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
     if (!passwordMatches) {
       return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    if (user.suspended) {
+      return res.status(403).json({
+        message: "Your account has been suspended. Contact support if you think this is a mistake.",
+      });
     }
 
     const token = jwt.sign(
