@@ -1,0 +1,96 @@
+.onb-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.onb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.onb-title { font-size: 16px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.3px; }
+.onb-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.5; }
+
+.onb-hide {
+  background: none;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: var(--font);
+  padding: 4px 8px;
+}
+.onb-hide:hover { color: var(--text-primary); }
+
+.onb-bar { background: var(--border); border-radius: 100px; height: 6px; margin-bottom: 16px; }
+.onb-bar-fill { background: var(--primary); border-radius: 100px; height: 6px; transition: width 0.4s ease; }
+
+.onb-steps { display: flex; flex-direction: column; gap: 6px; }
+
+.onb-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+
+.onb-step.next { background: var(--primary-light); border-color: var(--primary); }
+
+.onb-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: white;
+  flex-shrink: 0;
+}
+
+.onb-step.done .onb-check { background: #22C55E; border-color: #22C55E; }
+
+.onb-step-body { flex: 1; min-width: 0; }
+.onb-step-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.onb-step.done .onb-step-title { color: var(--text-muted); text-decoration: line-through; }
+.onb-step-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; line-height: 1.5; }
+
+.onb-cta {
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.onb-cta:hover { background: var(--primary-dark); }
+
+.onb-complete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-color: #BBF7D0;
+}
+
+@media (max-width: 768px) {
+  .onb-card { padding: 16px; }
+  .onb-step { flex-wrap: wrap; }
+  .onb-cta { width: 100%; margin-top: 6px; }
+}
