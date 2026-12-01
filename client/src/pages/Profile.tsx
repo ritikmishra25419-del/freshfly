@@ -1,5 +1,5 @@
-
 import TierUpCelebration from '../components/TierUpCelebration';
+import OnboardingChecklist from '../components/OnboardingChecklist';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -76,11 +76,11 @@ export default function Profile() {
       .then(res => {
         setProfile(res.data);
 
-         if ((res.data.role as string) === 'ADMIN') {
-         navigate('/admin');
-         return;
-         }
-         
+        if ((res.data.role as string) === 'ADMIN') {
+          navigate('/admin');
+          return;
+        }
+
         if (res.data.role === 'MENTOR') {
           navigate('/mentor');
           return;
@@ -174,6 +174,15 @@ export default function Profile() {
             )}
           </div>
         </div>
+
+        {(profile.role === 'FRESHER' || profile.role === 'CLIENT') && (
+          <OnboardingChecklist
+            role={profile.role}
+            userId={profile.id}
+            bio={profile.bio}
+            education={profile.education}
+          />
+        )}
 
         {profile.role === 'FRESHER' && (
           <>
