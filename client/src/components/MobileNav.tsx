@@ -28,6 +28,7 @@ const mentorMobileNav = [
 
  const adminMobileNav = [
   { icon: '🛠️', label: 'Admin', path: '/admin' },
+  { icon: '📈', label: 'Metrics', path: '/admin/metrics' },
   { icon: '👥', label: 'Community', path: '/community' },
   { icon: '🔔', label: 'Alerts', path: '/notifications' },
   { icon: '⚙️', label: 'Settings', path: '/settings' },

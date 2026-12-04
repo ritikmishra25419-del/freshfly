@@ -22,6 +22,7 @@ import Badges from './pages/Badges';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Admin from './pages/Admin';
+import AdminMetrics from './pages/AdminMetrics';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -92,6 +93,10 @@ function App() {
 
                        <Route path="/admin" element={
   <ProtectedRoute><ErrorBoundary><Admin /></ErrorBoundary></ProtectedRoute>
+} />
+
+                                <Route path="/admin/metrics" element={
+  <ProtectedRoute><ErrorBoundary><AdminMetrics /></ErrorBoundary></ProtectedRoute>
 } />
               </Routes>
             </ErrorBoundary>

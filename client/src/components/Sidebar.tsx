@@ -51,6 +51,7 @@ const mentorNavItems = [
   { icon: '👥', label: 'Community', path: '/community' },
   { icon: '🔔', label: 'Notifications', path: '/notifications' },
   { icon: '⚙️', label: 'Settings', path: '/settings' },
+  { icon: '📈', label: 'Metrics', path: '/admin/metrics' },
 ];
 export default function Sidebar() {
   const { user, logout } = useAuth();
