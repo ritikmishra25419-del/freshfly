@@ -36,6 +36,27 @@ interface AdminPost {
   comments: AdminComment[];
 }
 
+interface AdminReport {
+  id: number;
+  reason: string;
+  details: string | null;
+  createdAt: string;
+  reporter: { id: number; name: string };
+  post: { id: number; title: string; content: string; user: { id: number; name: string } };
+}
+
+interface AdminFeedback {
+  id: number;
+  category: string;
+  message: string;
+  page: string | null;
+  handled: boolean;
+  createdAt: string;
+  user: { id: number; name: string; role: string };
+}
+
+type Tab = 'users' | 'community' | 'reports' | 'feedback';
+
 const fmt = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -43,10 +64,12 @@ export default function Admin() {
   const { user } = useAuth();
   const isAdmin = (user?.role as string) === 'ADMIN';
 
-  const [tab, setTab] = useState<'users' | 'community'>('users');
+  const [tab, setTab] = useState<Tab>('users');
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [posts, setPosts] = useState<AdminPost[]>([]);
+  const [reports, setReports] = useState<AdminReport[]>([]);
+  const [feedback, setFeedback] = useState<AdminFeedback[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -61,6 +84,15 @@ export default function Admin() {
   const loadStats = useCallback(() => {
     api.get('/admin/stats')
       .then(res => setStats(res.data as Stats))
+      .catch(console.error);
+  }, []);
+
+  const loadModeration = useCallback(() => {
+    api.get('/admin/reports')
+      .then(res => setReports((res.data as { reports: AdminReport[] }).reports))
+      .catch(console.error);
+    api.get('/admin/feedback')
+      .then(res => setFeedback((res.data as { feedback: AdminFeedback[] }).feedback))
       .catch(console.error);
   }, []);
 
@@ -92,8 +124,11 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) loadStats();
-  }, [isAdmin, loadStats]);
+    if (isAdmin) {
+      loadStats();
+      loadModeration();
+    }
+  }, [isAdmin, loadStats, loadModeration]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -101,7 +136,7 @@ export default function Admin() {
       const t = setTimeout(loadUsers, 300);
       return () => clearTimeout(t);
     }
-    loadPosts();
+    if (tab === 'community') loadPosts();
   }, [isAdmin, tab, loadUsers, loadPosts]);
 
   const toggleSuspend = async (u: AdminUser) => {
@@ -122,6 +157,7 @@ export default function Admin() {
     try {
       await api.delete(`/admin/posts/${p.id}`);
       setPosts(prev => prev.filter(x => x.id !== p.id));
+      setReports(prev => prev.filter(r => r.post.id !== p.id));
       loadStats();
       flash('Post deleted.');
     } catch (err: any) {
@@ -141,6 +177,39 @@ export default function Admin() {
       flash(err.response?.data?.message || 'Delete failed.');
     }
   };
+
+  const deleteReportedPost = async (r: AdminReport) => {
+    if (!window.confirm(`Delete the post "${r.post.title}"? This also removes all reports about it.`)) return;
+    try {
+      await api.delete(`/admin/posts/${r.post.id}`);
+      setReports(prev => prev.filter(x => x.post.id !== r.post.id));
+      loadStats();
+      flash('Post deleted.');
+    } catch (err: any) {
+      flash(err.response?.data?.message || 'Delete failed.');
+    }
+  };
+
+  const dismissReport = async (r: AdminReport) => {
+    try {
+      await api.put(`/admin/reports/${r.id}/resolve`);
+      setReports(prev => prev.filter(x => x.id !== r.id));
+      flash('Report dismissed.');
+    } catch (err: any) {
+      flash(err.response?.data?.message || 'Action failed.');
+    }
+  };
+
+  const toggleHandled = async (f: AdminFeedback) => {
+    try {
+      await api.put(`/admin/feedback/${f.id}/handled`, { handled: !f.handled });
+      setFeedback(prev => prev.map(x => x.id === f.id ? { ...x, handled: !f.handled } : x));
+    } catch (err: any) {
+      flash(err.response?.data?.message || 'Action failed.');
+    }
+  };
+
+  const unhandledCount = feedback.filter(f => !f.handled).length;
 
   if (!isAdmin) {
     return (
@@ -182,6 +251,12 @@ export default function Admin() {
           </button>
           <button className={`admin-tab ${tab === 'community' ? 'active' : ''}`} onClick={() => setTab('community')}>
             👥 Community
+          </button>
+          <button className={`admin-tab ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>
+            🚩 Reports{reports.length > 0 ? ` (${reports.length})` : ''}
+          </button>
+          <button className={`admin-tab ${tab === 'feedback' ? 'active' : ''}`} onClick={() => setTab('feedback')}>
+            💬 Feedback{unhandledCount > 0 ? ` (${unhandledCount})` : ''}
           </button>
         </div>
 
@@ -282,6 +357,76 @@ export default function Admin() {
                       )}
                     </div>
                   )}
+                </div>
+              ))}
+            </div>
+          )
+        )}
+
+        {tab === 'reports' && (
+          reports.length === 0 ? (
+            <div className="admin-empty">
+              <div className="admin-empty-icon">✅</div>
+              No open reports.
+            </div>
+          ) : (
+            <div className="admin-list">
+              {reports.map(r => (
+                <div key={r.id} className="admin-row">
+                  <div className="admin-row-main">
+                    <div className="admin-row-name">
+                      {r.post.title}
+                      <span className="admin-pill admin-pill-red">{r.reason}</span>
+                    </div>
+                    <div className="admin-row-sub">
+                      Post by {r.post.user.name} · reported by {r.reporter.name} · {fmt(r.createdAt)}
+                    </div>
+                    <div className="admin-post-body">{r.post.content}</div>
+                    {r.details && (
+                      <div className="admin-row-sub" style={{ marginTop: 6 }}>
+                        Reporter says: {r.details}
+                      </div>
+                    )}
+                  </div>
+                  <div className="admin-row-actions">
+                    <button className="admin-btn" onClick={() => dismissReport(r)}>Dismiss</button>
+                    <button className="admin-btn admin-btn-danger" onClick={() => deleteReportedPost(r)}>
+                      Delete post
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+
+        {tab === 'feedback' && (
+          feedback.length === 0 ? (
+            <div className="admin-empty">
+              <div className="admin-empty-icon">💬</div>
+              No feedback yet.
+            </div>
+          ) : (
+            <div className="admin-list">
+              {feedback.map(f => (
+                <div key={f.id} className={`admin-row ${f.handled ? 'suspended' : ''}`}>
+                  <div className="admin-row-main">
+                    <div className="admin-row-name">
+                      {f.user.name}
+                      <span className="admin-pill">{f.user.role}</span>
+                      <span className="admin-pill admin-pill-grey">{f.category}</span>
+                      {f.handled && <span className="admin-pill admin-pill-grey">Handled</span>}
+                    </div>
+                    <div className="admin-row-sub">
+                      {fmt(f.createdAt)}{f.page ? ` · on ${f.page}` : ''}
+                    </div>
+                    <div className="admin-post-body" style={{ WebkitLineClamp: 'unset' as any }}>
+                      {f.message}
+                    </div>
+                  </div>
+                  <button className="admin-btn" onClick={() => toggleHandled(f)}>
+                    {f.handled ? 'Reopen' : 'Mark handled'}
+                  </button>
                 </div>
               ))}
             </div>
