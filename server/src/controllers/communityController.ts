@@ -146,3 +146,41 @@ export const deletePost = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: "Something went wrong." });
   }
 };
+export const reportPost = async (req: AuthRequest, res: Response) => {
+  try {
+    const postId = Number(req.params.id);
+    const { reason, details } = req.body;
+
+    const validReasons = ["SPAM", "HARASSMENT", "INAPPROPRIATE", "OTHER"];
+    if (!validReasons.includes(reason)) {
+      return res.status(400).json({ message: "Please choose a reason." });
+    }
+
+    const post = await prisma.post.findUnique({ where: { id: postId } });
+    if (!post) return res.status(404).json({ message: "Post not found." });
+    if (post.userId === req.userId) {
+      return res.status(400).json({ message: "You can't report your own post." });
+    }
+
+    const existing = await prisma.report.findUnique({
+      where: { reporterId_postId: { reporterId: req.userId!, postId } },
+    });
+    if (existing) {
+      return res.status(409).json({ message: "You already reported this post." });
+    }
+
+    await prisma.report.create({
+      data: {
+        reporterId: req.userId!,
+        postId,
+        reason: reason as any,
+        details: details ? sanitize(details).slice(0, 500) : null,
+      },
+    });
+
+    res.status(201).json({ message: "Report sent. Thank you for helping keep FreshFly safe." });
+  } catch (err) {
+    console.error("Report post error:", err);
+    res.status(500).json({ message: "Something went wrong." });
+  }
+};
