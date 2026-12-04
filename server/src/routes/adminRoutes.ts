@@ -7,6 +7,12 @@ import {
   adminDeletePost,
   adminDeleteComment,
 } from "../controllers/adminController";
+import {
+  getReports,
+  resolveReport,
+  getFeedback,
+  setFeedbackHandled,
+} from "../controllers/adminModerationController";
 import { requireAuth } from "../middleware/authMiddleware";
 import { requireAdmin } from "../middleware/adminMiddleware";
 
@@ -20,5 +26,9 @@ router.put("/users/:id/suspend", setUserSuspended);
 router.get("/posts", getAdminPosts);
 router.delete("/posts/:id", adminDeletePost);
 router.delete("/comments/:id", adminDeleteComment);
+router.get("/reports", getReports);
+router.put("/reports/:id/resolve", resolveReport);
+router.get("/feedback", getFeedback);
+router.put("/feedback/:id/handled", setFeedbackHandled);
 
 export default router;
