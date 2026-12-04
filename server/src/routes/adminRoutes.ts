@@ -13,6 +13,7 @@ import {
   getFeedback,
   setFeedbackHandled,
 } from "../controllers/adminModerationController";
+import { getMetrics } from "../controllers/adminMetricsController";
 import { requireAuth } from "../middleware/authMiddleware";
 import { requireAdmin } from "../middleware/adminMiddleware";
 
@@ -21,6 +22,7 @@ const router = Router();
 router.use(requireAuth, requireAdmin);
 
 router.get("/stats", getAdminStats);
+router.get("/metrics", getMetrics);
 router.get("/users", getAdminUsers);
 router.put("/users/:id/suspend", setUserSuspended);
 router.get("/posts", getAdminPosts);
