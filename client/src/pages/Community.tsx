@@ -3,6 +3,8 @@ import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
 import '../styles/community.css';
+import ReportModal from '../components/ReportModal';
+import '../styles/feedback.css';
 
 interface Post {
   id: number;
@@ -54,7 +56,8 @@ export default function Community() {
   const [commentText, setCommentText] = useState<Record<number, string>>({});
   const [submittingComment, setSubmittingComment] = useState<number | null>(null);
   const [filter, setFilter] = useState<string>('ALL');
-
+   const [reportingPost, setReportingPost] = useState<{ id: number; title: string } | null>(null);
+  const [toast, setToast] = useState('');
   useEffect(() => {
     loadPosts();
   }, []);
@@ -259,6 +262,14 @@ export default function Community() {
                           🗑️
                         </button>
                       )}
+                                  {!isOwn && (
+                             <button
+                            className="comm-report-btn"
+                         onClick={() => setReportingPost({ id: post.id, title: post.title })}
+                           >
+                          🚩 Report
+                          </button>
+                            )}
                     </div>
                   </div>
 
@@ -335,6 +346,19 @@ export default function Community() {
           </div>
         )}
       </div>
+      {reportingPost && (
+  <ReportModal
+    postId={reportingPost.id}
+    postTitle={reportingPost.title}
+    onClose={() => setReportingPost(null)}
+    onDone={(msg) => {
+      setReportingPost(null);
+      setToast(msg);
+      setTimeout(() => setToast(''), 3500);
+    }}
+  />
+)}
+{toast && <div className="fb-toast">{toast}</div>}
     </PageLayout>
   );
 }
