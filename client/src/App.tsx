@@ -23,6 +23,7 @@ import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Admin from './pages/Admin';
 import AdminMetrics from './pages/AdminMetrics';
+import { ToastProvider, ConfirmProvider } from './components/ui';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -34,6 +35,8 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
+           <ToastProvider>
+             <ConfirmProvider>
           <BrowserRouter>
             <ErrorBoundary>
               <Routes>
@@ -101,6 +104,8 @@ function App() {
               </Routes>
             </ErrorBoundary>
           </BrowserRouter>
+           </ConfirmProvider>
+           </ToastProvider>
         </AuthProvider>
       </ThemeProvider>
     </ErrorBoundary>
