@@ -1,9 +1,9 @@
 import TierUpCelebration from '../components/TierUpCelebration';
-import OnboardingChecklist from '../components/OnboardingChecklist';
+import OnboardingChecklist from "../components/OnboardingChecklist";
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { useAuth } from '../store/AuthContext';
+
 import PageLayout from '../components/PageLayout';
 import '../styles/profile.css';
 import '../styles/dashboard.css';
@@ -59,13 +59,14 @@ const statusConfig = {
 };
 
 export default function Profile() {
-  const { user } = useAuth();
+
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [recommendedJobs, setRecommendedJobs] = useState<Job[]>([]);
   const [recentApplications, setRecentApplications] = useState<Application[]>([]);
+  const [totalApplications, setTotalApplications] = useState(0);
   const [clientJobs, setClientJobs] = useState<ClientJob[]>([]);
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [completedCount, setCompletedCount] = useState(0);
@@ -93,11 +94,13 @@ export default function Profile() {
             setRecommendedJobs(jobs.slice(0, 3));
           }).catch(console.error);
 
-          api.get('/applications/my').then(r => {
-            const data = r.data as { applications: Application[] };
-            setRecentApplications(data.applications.slice(0, 3));
-            setCompletedCount(data.applications.filter(a => a.status === 'COMPLETED').length);
-          }).catch(console.error);
+                 api.get('/applications/my').then(r => {
+                 const data = r.data as { applications: Application[] };
+
+                  setTotalApplications(data.applications.length);
+                  setRecentApplications(data.applications.slice(0, 3));
+                setCompletedCount(data.applications.filter(a => a.status === 'COMPLETED').length);
+                      }).catch(console.error);
 
           api.get(`/reviews/fresher/${res.data.id}`).then(r => {
             const data = r.data as { avgRating: number };
@@ -189,7 +192,7 @@ export default function Profile() {
             <div className="dash-stats">
               <div className="dash-stat-card">
                 <div className="dash-stat-icon">📋</div>
-                <div className="dash-stat-num">{recentApplications.length}</div>
+                <div className="dash-stat-num">{totalApplications}</div>
                 <div className="dash-stat-label">Applications sent</div>
               </div>
               <div className="dash-stat-card">

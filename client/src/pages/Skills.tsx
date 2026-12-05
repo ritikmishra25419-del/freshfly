@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
@@ -29,9 +28,7 @@ interface Question {
 
 export default function Skills() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-
-  const [allSkills, setAllSkills] = useState<Skill[]>([]);
+const [allSkills, setAllSkills] = useState<Skill[]>([]);
   const [mySkills, setMySkills] = useState<UserSkill[]>([]);
   const [loading, setLoading] = useState(true);
   const [addingSkillId, setAddingSkillId] = useState<number | null>(null);

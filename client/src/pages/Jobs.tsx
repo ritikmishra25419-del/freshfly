@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
@@ -58,7 +58,7 @@ const categoryLabels: Record<string, string> = {
 
 export default function Jobs() {
   const { user } = useAuth();
-  const navigate = useNavigate();
+ 
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
