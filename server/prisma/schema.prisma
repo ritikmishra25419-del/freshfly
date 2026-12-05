@@ -111,6 +111,7 @@ model Job {
   createdAt   DateTime  @default(now())
   applications Application[]
   updatedAt   DateTime  @updatedAt
+  duration String?
 }
 enum JobCategory {
   WEB_DEV

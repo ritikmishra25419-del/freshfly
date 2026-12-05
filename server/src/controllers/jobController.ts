@@ -1,10 +1,10 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import prisma from "../config/prisma";
 import type { AuthRequest } from "../middleware/authMiddleware";
 
 export const createJob = async (req: AuthRequest, res: Response) => {
   try {
-    const { title, description, budget, tierRequired, skills, isRemote, category } = req.body;
+    const { title, description, budget, tierRequired, skills, isRemote, category, duration } = req.body;
 
     if (!title || !description || !budget || !skills) {
       return res.status(400).json({ message: "All fields are required." });
@@ -28,6 +28,7 @@ export const createJob = async (req: AuthRequest, res: Response) => {
         skills,
         isRemote: isRemote ?? true,
         category: category || "WEB_DEV",
+        duration: duration ? String(duration).slice(0, 40) : null,
         clientId: req.userId!,
       },
       include: { client: { select: { id: true, name: true, email: true } } },
@@ -66,7 +67,7 @@ export const getJobs = async (req: AuthRequest, res: Response) => {
       ];
     }
 
-    if (category && category !== 'ALL') {
+    if (category && category !== "ALL") {
       baseWhere.category = String(category);
     }
 
@@ -78,13 +79,13 @@ export const getJobs = async (req: AuthRequest, res: Response) => {
       baseWhere.budget = { ...baseWhere.budget, lte: parseFloat(String(maxBudget)) };
     }
 
-    if (tier && tier !== 'ALL') {
+    if (tier && tier !== "ALL") {
       baseWhere.tierRequired = Number(tier);
     }
 
     const jobs = await prisma.job.findMany({
       where: baseWhere,
-      include: { client: { select: { id: true, name: true } } },
+      include: { client: { select: { id: true, name: true, emailVerified: true } } },
       orderBy: { createdAt: "desc" },
     });
 
@@ -105,7 +106,7 @@ export const getJobById = async (req: AuthRequest, res: Response) => {
 
     const job = await prisma.job.findUnique({
       where: { id },
-      include: { client: { select: { id: true, name: true, email: true } } },
+      include: { client: { select: { id: true, name: true, email: true, emailVerified: true } } },
     });
 
     if (!job) return res.status(404).json({ message: "Job not found." });
