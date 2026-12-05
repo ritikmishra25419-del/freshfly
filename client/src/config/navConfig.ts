@@ -14,10 +14,7 @@ export interface NavItem {
 
 export const themeColors: Record<string, string> = {
   ocean: '#2563EB',
-  cosmic: '#7C3AED',
-  mint: '#10B981',
-  midnight: '#3B82F6',
-  neon: '#FF0080',
+  midnight: '#0F172A',
 };
 
 const home: NavItem = { label: 'Home', path: '/profile', icon: LayoutDashboard };
