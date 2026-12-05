@@ -12,6 +12,7 @@
 }
 
 .shared-sidebar-logo {
+  display: block;
   padding: 0 24px 24px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 12px;
@@ -19,7 +20,7 @@
   font-weight: 800;
   color: var(--primary);
   letter-spacing: -0.5px;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .shared-sidebar-nav {
@@ -34,15 +35,17 @@
 .shared-sidebar-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
   color: var(--sidebar-text);
-  cursor: pointer;
-  transition: all 0.15s;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
 }
+
+.shared-sidebar-item svg { flex-shrink: 0; }
 
 .shared-sidebar-item:hover {
   background: var(--sidebar-active-bg);
@@ -55,14 +58,20 @@
   font-weight: 700;
 }
 
+.shared-sidebar-item:focus-visible,
+.shared-sidebar-logo:focus-visible,
+.shared-theme-dot:focus-visible,
+.shared-logout-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .shared-sidebar-bottom {
   padding: 0 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-
-.shared-theme-section {}
 
 .shared-theme-label {
   font-size: 10px;
@@ -74,21 +83,22 @@
   padding-left: 4px;
 }
 
-.shared-theme-dots {
-  display: flex;
-  gap: 6px;
-  padding-left: 4px;
-}
+.shared-theme-dots { display: flex; gap: 8px; padding-left: 4px; }
 
 .shared-theme-dot {
   width: 18px;
   height: 18px;
   border-radius: 50%;
   cursor: pointer;
+  padding: 0;
   transition: all 0.2s;
 }
 
 .shared-logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   background: none;
   border: 1.5px solid var(--border);
@@ -100,20 +110,10 @@
   cursor: pointer;
   font-family: var(--font);
   transition: all 0.2s;
-  margin-bottom: 8px;
 }
 
-.shared-logout-btn:hover {
-  border-color: var(--danger);
-  color: var(--danger);
-}
+.shared-logout-btn:hover { border-color: var(--danger); color: var(--danger); }
 
-/* Mobile sidebar */
-@media (max-width: 768px) {
-  .shared-sidebar {
-    display: none;
-  }
-}
 .shared-legal-links {
   display: flex;
   justify-content: center;
@@ -123,5 +123,14 @@
   padding-bottom: 8px;
 }
 
-.shared-legal-links span:not(:nth-child(2)) { cursor: pointer; font-weight: 600; }
-.shared-legal-links span:not(:nth-child(2)):hover { color: var(--primary); }
+.shared-legal-links a {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shared-legal-links a:hover { color: var(--primary); }
+
+@media (max-width: 768px) {
+  .shared-sidebar { display: none; }
+}
