@@ -1,9 +1,15 @@
-import { useEffect, useState, useCallback } from 'react';
-
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BadgeCheck, Check, ChevronDown, IndianRupee, MapPin, Plus, Search, SearchX, SlidersHorizontal,
+} from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
+import JobsHero from '../components/JobsHero';
+import JobThumb from '../components/JobThumb';
+import { Button, EmptyState, SkeletonList } from '../components/ui';
 import '../styles/jobs.css';
+import '../styles/jobsboard.css';
 
 interface Job {
   id: number;
@@ -15,8 +21,9 @@ interface Job {
   isRemote: boolean;
   status: string;
   category: string;
+  duration: string | null;
   createdAt: string;
-  client: { id: number; name: string };
+  client: { id: number; name: string; emailVerified?: boolean };
 }
 
 interface PostJobForm {
@@ -27,201 +34,428 @@ interface PostJobForm {
   skills: string;
   isRemote: boolean;
   category: string;
+  duration: string;
+}
+
+interface Filters {
+  minBudget: string;
+  maxBudget: string;
+  remoteOnly: boolean;
 }
 
 const categories = [
-  { value: 'ALL', label: '🌐 All' },
-  { value: 'WEB_DEV', label: '💻 Web Dev' },
-  { value: 'APP_DEV', label: '📱 App Dev' },
-  { value: 'UI_UX', label: '🎨 UI/UX' },
-  { value: 'GRAPHIC_DESIGN', label: '✏️ Design' },
-  { value: 'DATA_SCIENCE', label: '📊 Data' },
-  { value: 'VIDEO_EDITING', label: '🎬 Video' },
-  { value: 'WRITING', label: '✍️ Writing' },
-  { value: 'MARKETING', label: '📣 Marketing' },
-  { value: 'TRANSLATION', label: '🌍 Translation' },
-  { value: 'OTHER', label: '📦 Other' },
+  { value: 'ALL', label: 'All Jobs' },
+  { value: 'WEB_DEV', label: 'Web Dev' },
+  { value: 'APP_DEV', label: 'App Dev' },
+  { value: 'UI_UX', label: 'UI/UX' },
+  { value: 'GRAPHIC_DESIGN', label: 'Design' },
+  { value: 'DATA_SCIENCE', label: 'Data' },
+  { value: 'VIDEO_EDITING', label: 'Video' },
+  { value: 'WRITING', label: 'Writing' },
+  { value: 'MARKETING', label: 'Marketing' },
+  { value: 'TRANSLATION', label: 'Translation' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
-const categoryLabels: Record<string, string> = {
-  WEB_DEV: '💻 Web Dev',
-  APP_DEV: '📱 App Dev',
-  UI_UX: '🎨 UI/UX',
-  GRAPHIC_DESIGN: '✏️ Design',
-  DATA_SCIENCE: '📊 Data',
-  VIDEO_EDITING: '🎬 Video',
-  WRITING: '✍️ Writing',
-  MARKETING: '📣 Marketing',
-  TRANSLATION: '🌍 Translation',
-  OTHER: '📦 Other',
+const durations = ['Less than 1 week', '1 week', '2 weeks', '1 month', '2+ months'];
+
+const emptyForm: PostJobForm = {
+  title: '', description: '', budget: '', tierRequired: '1',
+  skills: '', isRemote: true, category: 'WEB_DEV', duration: '1 week',
+};
+
+const emptyFilters: Filters = { minBudget: '', maxBudget: '', remoteOnly: false };
+
+const AVATAR_COLORS = ['#0F172A', '#0D9488', '#4F46E5', '#0EA5E9', '#7C3AED', '#DB2777'];
+
+const avatarColor = (name: string) => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) % 997;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+};
+
+const timeAgo = (date: string) => {
+  const mins = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+  const weeks = Math.floor(days / 7);
+  return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
 };
 
 export default function Jobs() {
   const { user } = useAuth();
- 
+  const role = user?.role as string | undefined;
+  const isClient = role === 'CLIENT';
+  const isFresher = role === 'FRESHER';
+
+  const panelRef = useRef<HTMLElement>(null);
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState('ALL');
-  const [activeTier, setActiveTier] = useState('ALL');
+  const [category, setCategory] = useState('ALL');
+  const [tier, setTier] = useState('ALL');
+  const [sort, setSort] = useState('recent');
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [draft, setDraft] = useState<Filters>(emptyFilters);
+  const [showFilters, setShowFilters] = useState(false);
 
   const [showPostForm, setShowPostForm] = useState(false);
-  const [postForm, setPostForm] = useState<PostJobForm>({
-    title: '', description: '', budget: '',
-    tierRequired: '1', skills: '', isRemote: true, category: 'WEB_DEV',
-  });
+  const [postForm, setPostForm] = useState<PostJobForm>(emptyForm);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState('');
-  const [postSuccess, setPostSuccess] = useState(false);
+  const [message, setMessage] = useState('');
 
   const [applyingJob, setApplyingJob] = useState<Job | null>(null);
   const [coverLetter, setCoverLetter] = useState('');
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState('');
-  const [applySuccess, setApplySuccess] = useState(false);
   const [appliedJobIds, setAppliedJobIds] = useState<number[]>([]);
+  const [showHow, setShowHow] = useState(false);
+
+  const flash = (text: string) => {
+    setMessage(text);
+    setTimeout(() => setMessage(''), 3500);
+  };
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search) params.append('search', search);
-      if (activeCategory !== 'ALL') params.append('category', activeCategory);
-      if (activeTier !== 'ALL') params.append('tier', activeTier);
+      if (category !== 'ALL') params.append('category', category);
+      if (tier !== 'ALL') params.append('tier', tier);
+      if (filters.minBudget) params.append('minBudget', filters.minBudget);
+      if (filters.maxBudget) params.append('maxBudget', filters.maxBudget);
 
       const res = await api.get(`/jobs?${params.toString()}`);
       const data = res.data as { jobs: Job[] | Record<string, Job> };
-      if (Array.isArray(data.jobs)) setJobs(data.jobs);
-      else setJobs(Object.values(data.jobs));
+      setJobs(Array.isArray(data.jobs) ? data.jobs : Object.values(data.jobs));
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [search, activeCategory, activeTier]);
+  }, [search, category, tier, filters.minBudget, filters.maxBudget]);
 
   useEffect(() => {
-    const timer = setTimeout(() => { loadJobs(); }, 300);
+    const timer = setTimeout(loadJobs, 300);
     return () => clearTimeout(timer);
   }, [loadJobs]);
 
   useEffect(() => {
-    if (user?.role === 'FRESHER') {
-      api.get('/applications/my')
-        .then(res => {
-          const data = res.data as { applications: { job: { id: number } }[] };
-          setAppliedJobIds(data.applications.map(a => a.job.id));
-        })
-        .catch(console.error);
-    }
-  }, [user]);
+    if (!isFresher) return;
+    api.get('/applications/my')
+      .then(res => {
+        const data = res.data as { applications: { job: { id: number } }[] };
+        setAppliedJobIds(data.applications.map(a => a.job.id));
+      })
+      .catch(console.error);
+  }, [isFresher]);
+
+  const visibleJobs = useMemo(() => {
+    const list = filters.remoteOnly ? jobs.filter(j => j.isRemote) : [...jobs];
+    if (sort === 'budget_high') list.sort((a, b) => b.budget - a.budget);
+    else if (sort === 'budget_low') list.sort((a, b) => a.budget - b.budget);
+    else list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return list;
+  }, [jobs, filters.remoteOnly, sort]);
+
+  const activeFilterCount =
+    (filters.minBudget ? 1 : 0) + (filters.maxBudget ? 1 : 0) + (filters.remoteOnly ? 1 : 0);
+  const hasActiveFilters = !!search || category !== 'ALL' || tier !== 'ALL' || activeFilterCount > 0;
+
+  const clearAll = () => {
+    setSearch('');
+    setCategory('ALL');
+    setTier('ALL');
+    setFilters(emptyFilters);
+    setDraft(emptyFilters);
+  };
+
+  const scrollToList = () => {
+    panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handlePostJob = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPostError(''); setPosting(true);
+    setPostError('');
+    setPosting(true);
     try {
-      const res = await api.post('/jobs', {
+      await api.post('/jobs', {
         ...postForm,
         budget: parseFloat(postForm.budget),
         tierRequired: parseInt(postForm.tierRequired),
       });
-      const newJob = (res.data as { job: Job }).job;
-      setJobs(prev => [newJob, ...prev]);
       setShowPostForm(false);
-      setPostSuccess(true);
-      setPostForm({ title: '', description: '', budget: '', tierRequired: '1', skills: '', isRemote: true, category: 'WEB_DEV' });
-      setTimeout(() => setPostSuccess(false), 3000);
+      setPostForm(emptyForm);
+      flash('Job posted successfully! Freshers can now apply.');
+      loadJobs();
     } catch (err: any) {
       setPostError(err.response?.data?.message || 'Failed to post job.');
-    } finally { setPosting(false); }
+    } finally {
+      setPosting(false);
+    }
   };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!applyingJob) return;
-    setApplyError(''); setApplying(true);
+    setApplyError('');
+    setApplying(true);
     try {
       await api.post(`/applications/job/${applyingJob.id}`, { coverLetter });
       setAppliedJobIds(prev => [...prev, applyingJob.id]);
       setApplyingJob(null);
       setCoverLetter('');
-      setApplySuccess(true);
-      setTimeout(() => setApplySuccess(false), 3000);
+      flash('Application submitted! Good luck!');
     } catch (err: any) {
       setApplyError(err.response?.data?.message || 'Failed to apply.');
-    } finally { setApplying(false); }
-  };
-
-  const tierColor: Record<number, string> = {
-    1: '#22C55E', 2: '#7C3AED', 3: '#F59E0B',
+    } finally {
+      setApplying(false);
+    }
   };
 
   return (
     <PageLayout>
-      <div className="jobs-main">
-        <div className="jobs-header">
-          <div>
-            <h1 className="jobs-title">{user?.role === 'CLIENT' ? 'Manage Jobs' : 'Find Jobs'}</h1>
-            <p className="jobs-subtitle">
-              {user?.role === 'FRESHER'
-                ? 'Showing jobs matching your tier — only compete at your level'
-                : user?.role === 'CLIENT'
-                ? 'Post jobs and manage your listings'
-                : 'Browse all open jobs on the platform'}
-            </p>
-          </div>
-          {user?.role === 'CLIENT' && (
-            <button className="jobs-post-btn" onClick={() => setShowPostForm(true)}>+ Post a job</button>
-          )}
-        </div>
+      <div className="jb-page">
+        <JobsHero
+          isClient={isClient}
+          onPrimary={() => (isClient ? setShowPostForm(true) : scrollToList())}
+          onHowItWorks={() => setShowHow(true)}
+        />
 
-        <div className="jobs-search-bar">
-          <input
-            type="text"
-            placeholder="🔍 Search jobs by title, skill, or description..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="jobs-search-input"
-          />
-        </div>
+        <section className="jb-panel" ref={panelRef}>
+          <div className="jb-search-row">
+            <div className="jb-search">
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="Search for projects... (e.g. React, Design, Python)"
+                aria-label="Search jobs"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
 
-        <div className="jobs-category-tabs">
-          {categories.map(cat => (
-            <button
-              key={cat.value}
-              className={`jobs-cat-tab ${activeCategory === cat.value ? 'active' : ''}`}
-              onClick={() => setActiveCategory(cat.value)}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        {user?.role === 'FRESHER' && (
-          <div className="jobs-tier-filter">
-            <span className="jobs-tier-label">Tier:</span>
-            {['ALL', '1', '2', '3'].map(t => (
+            <div className="jb-pop-wrap">
               <button
-                key={t}
-                className={`jobs-tier-btn ${activeTier === t ? 'active' : ''}`}
-                onClick={() => setActiveTier(t)}
+                type="button"
+                className="jb-ctl"
+                aria-expanded={showFilters}
+                onClick={() => { setDraft(filters); setShowFilters(v => !v); }}
               >
-                {t === 'ALL' ? 'All tiers' : `Tier ${t}`}
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                Filters
+                {activeFilterCount > 0 && <span className="jb-ctl-count">{activeFilterCount}</span>}
+                <ChevronDown size={14} aria-hidden="true" />
               </button>
-            ))}
-          </div>
-        )}
 
-        {postSuccess && <div className="jobs-success-banner">✅ Job posted successfully!</div>}
-        {applySuccess && <div className="jobs-success-banner">🎉 Application submitted! Good luck!</div>}
+              {showFilters && (
+                <>
+                  <div className="jb-pop-backdrop" onClick={() => setShowFilters(false)} />
+                  <div className="jb-pop" role="dialog" aria-label="Filters">
+                    <div className="jb-pop-title">Filters</div>
+                    <div className="jb-pop-label">Budget (₹)</div>
+                    <div className="jb-pop-row">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Min"
+                        aria-label="Minimum budget"
+                        value={draft.minBudget}
+                        onChange={e => setDraft({ ...draft, minBudget: e.target.value })}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Max"
+                        aria-label="Maximum budget"
+                        value={draft.maxBudget}
+                        onChange={e => setDraft({ ...draft, maxBudget: e.target.value })}
+                      />
+                    </div>
+                    <label className="jb-pop-check">
+                      <input
+                        type="checkbox"
+                        checked={draft.remoteOnly}
+                        onChange={e => setDraft({ ...draft, remoteOnly: e.target.checked })}
+                      />
+                      Remote only
+                    </label>
+                    <div className="jb-pop-actions">
+                      <button
+                        type="button"
+                        className="jb-pop-clear"
+                        onClick={() => { setFilters(emptyFilters); setDraft(emptyFilters); setShowFilters(false); }}
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        className="jb-pop-apply"
+                        onClick={() => { setFilters(draft); setShowFilters(false); }}
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <label className="jb-ctl jb-sort">
+              <span>Sort by:</span>
+              <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort jobs">
+                <option value="recent">Most Recent</option>
+                <option value="budget_high">Budget: High to Low</option>
+                <option value="budget_low">Budget: Low to High</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="jb-filter-row">
+            <div className="jb-pills" role="group" aria-label="Category">
+              {categories.map(c => (
+                <button
+                  key={c.value}
+                  type="button"
+                  className={`jb-pill${category === c.value ? ' active' : ''}`}
+                  aria-pressed={category === c.value}
+                  onClick={() => setCategory(c.value)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="jb-pills" role="group" aria-label="Tier">
+              {['ALL', '1', '2', '3'].map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  className={`jb-pill${tier === t ? ' active' : ''}`}
+                  aria-pressed={tier === t}
+                  onClick={() => setTier(t)}
+                >
+                  {t === 'ALL' ? 'All Tiers' : `Tier ${t}`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {message && <div className="jb-banner" role="status">{message}</div>}
+
+          {loading ? (
+            <SkeletonList count={4} />
+          ) : visibleJobs.length === 0 ? (
+            <EmptyState
+              icon={<SearchX size={28} />}
+              title={hasActiveFilters ? 'No jobs match your search' : 'No jobs yet'}
+              description={
+                hasActiveFilters
+                  ? 'Try different keywords or remove some filters.'
+                  : isClient
+                    ? 'Post your first job to start hiring talented freshers.'
+                    : 'Check back soon. New jobs are posted regularly.'
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" onClick={clearAll}>Clear filters</Button>
+                ) : isClient ? (
+                  <Button icon={<Plus size={16} />} onClick={() => setShowPostForm(true)}>
+                    Post your first job
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <div className="jb-count">
+                {visibleJobs.length} job{visibleJobs.length === 1 ? '' : 's'} found
+              </div>
+              <div className="jb-grid">
+                {visibleJobs.map(job => (
+                  <article key={job.id} className="jb-card">
+                    <span className={`jb-tier t${job.tierRequired}`}>Tier {job.tierRequired}</span>
+                    <div className="jb-art" aria-hidden="true">
+                      <JobThumb category={job.category} />
+                    </div>
+
+                    <div className="jb-card-main">
+                      <div className="jb-card-head">
+                        <div className="jb-avatar" style={{ background: avatarColor(job.client.name) }}>
+                          {job.client.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="jb-company">
+                            {job.client.name}
+                            {job.client.emailVerified && (
+                              <BadgeCheck size={16} aria-label="Email verified" />
+                            )}
+                          </div>
+                          <div className="jb-posted">Posted {timeAgo(job.createdAt)}</div>
+                        </div>
+                      </div>
+
+                      <h3 className="jb-title">{job.title}</h3>
+                      <p className="jb-desc">{job.description}</p>
+
+                      <div className="jb-chips">
+                        {job.skills.split(',').slice(0, 4).map((s, i) => (
+                          <span key={`${s}-${i}`} className="jb-chip">{s.trim()}</span>
+                        ))}
+                      </div>
+
+                      <div className="jb-meta">
+                        <span className="jb-budget">
+                          <span className="jb-budget-icon"><IndianRupee size={13} aria-hidden="true" /></span>
+                          ₹{job.budget.toLocaleString('en-IN')}
+                          {job.duration && <> · {job.duration}</>}
+                        </span>
+                        <span className="jb-meta-item">
+                          <MapPin size={14} aria-hidden="true" />
+                          {job.isRemote ? 'Remote' : 'On-site'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="jb-cta">
+                      {isFresher ? (
+                        appliedJobIds.includes(job.id) ? (
+                          <span className="jb-done"><Check size={15} aria-hidden="true" /> Applied</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="jb-apply"
+                            onClick={() => { setApplyingJob(job); setApplyError(''); }}
+                          >
+                            Apply Now →
+                          </button>
+                        )
+                      ) : (
+                        <span className="jb-note">
+                          {isClient && job.client.id === user?.id ? 'Your listing' : 'View only'}
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
 
         {showPostForm && (
           <div className="jobs-modal-overlay" onClick={() => setShowPostForm(false)}>
             <div className="jobs-modal" onClick={e => e.stopPropagation()}>
               <button className="jobs-modal-close" onClick={() => setShowPostForm(false)}>✕</button>
               <h2 className="jobs-modal-title">Post a new job</h2>
-              <p className="jobs-modal-sub">Fill in the details — freshers will see this based on their tier.</p>
+              <p className="jobs-modal-sub">Fill in the details. Freshers see this based on their tier.</p>
               <form onSubmit={handlePostJob} className="jobs-post-form">
                 <div className="jobs-form-group">
                   <label>Job title</label>
@@ -255,15 +489,24 @@ export default function Jobs() {
                     </select>
                   </div>
                 </div>
-                <div className="jobs-form-group">
-                      <label>Budget (₹), agreed directly</label>
-                  <input type="number" placeholder="e.g. 5000"
-                    value={postForm.budget}
-                    onChange={e => setPostForm({ ...postForm, budget: e.target.value })} required />
+                <div className="jobs-form-row">
+                  <div className="jobs-form-group">
+                    <label>Budget (₹), agreed directly</label>
+                    <input type="number" placeholder="e.g. 5000"
+                      value={postForm.budget}
+                      onChange={e => setPostForm({ ...postForm, budget: e.target.value })} required />
+                  </div>
+                  <div className="jobs-form-group">
+                    <label>Estimated duration</label>
+                    <select value={postForm.duration}
+                      onChange={e => setPostForm({ ...postForm, duration: e.target.value })}>
+                      {durations.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
                 </div>
-                     <div className="jobs-form-hint">
-                              FreshFly is a free beta and doesn't process payments. Agree payment terms directly with the fresher.
-                         </div>
+                <div className="jobs-form-hint">
+                  FreshFly is a free beta and doesn't process payments. Agree payment terms directly with the fresher.
+                </div>
                 <div className="jobs-form-group">
                   <label>Skills (comma separated)</label>
                   <input type="text" placeholder="e.g. React, Tailwind, Node.js"
@@ -289,18 +532,20 @@ export default function Jobs() {
             <div className="jobs-modal" onClick={e => e.stopPropagation()}>
               <button className="jobs-modal-close" onClick={() => setApplyingJob(null)}>✕</button>
               <h2 className="jobs-modal-title">Apply to this job</h2>
-              <p className="jobs-modal-sub">{applyingJob.title} · ₹{applyingJob.budget.toLocaleString()}</p>
+              <p className="jobs-modal-sub">
+                {applyingJob.title} · ₹{applyingJob.budget.toLocaleString('en-IN')}
+              </p>
               <form onSubmit={handleApply} className="jobs-post-form">
                 <div className="jobs-form-group">
                   <label>Cover letter</label>
                   <textarea rows={5}
-                    placeholder="Tell the client why you're a great fit..."
+                    placeholder="Tell the client why you're a great fit. Mention relevant skills and similar work you've done..."
                     value={coverLetter}
                     onChange={e => setCoverLetter(e.target.value)} required />
                 </div>
                 <div className="jobs-form-hint">
-                   FreshFly doesn't process payments yet. Confirm payment terms with the client before starting work.
-                 </div>
+                  FreshFly doesn't process payments yet. Confirm payment terms with the client before starting work.
+                </div>
                 {applyError && <div className="jobs-form-error">{applyError}</div>}
                 <button type="submit" className="jobs-form-submit" disabled={applying}>
                   {applying ? 'Submitting...' : 'Submit application →'}
@@ -310,95 +555,22 @@ export default function Jobs() {
           </div>
         )}
 
-        {loading ? (
-          <div className="jobs-loading">Loading jobs...</div>
-        ) : jobs.length === 0 ? (
-          <div className="jobs-empty">
-            <div className="jobs-empty-icon">🔍</div>
-            <div className="jobs-empty-title">
-              {search || activeCategory !== 'ALL' ? 'No jobs match your search' : 'No jobs yet'}
+        {showHow && (
+          <div className="jobs-modal-overlay" onClick={() => setShowHow(false)}>
+            <div className="jobs-modal" onClick={e => e.stopPropagation()}>
+              <button className="jobs-modal-close" onClick={() => setShowHow(false)}>✕</button>
+              <h2 className="jobs-modal-title">How FreshFly works</h2>
+              <ol className="jb-steps">
+                <li><span className="jb-step-num">1</span><span><strong>Build your profile.</strong> Add skills, take a short quiz to verify them, and add portfolio projects.</span></li>
+                <li><span className="jb-step-num">2</span><span><strong>Apply to jobs at your tier.</strong> You only compete with other beginners.</span></li>
+                <li><span className="jb-step-num">3</span><span><strong>Chat and deliver.</strong> When a client accepts you, a chat opens automatically.</span></li>
+                <li><span className="jb-step-num">4</span><span><strong>Earn trust.</strong> Get ratings and mentor reviews, unlock badges and climb the tiers.</span></li>
+              </ol>
+              <div className="jobs-form-hint" style={{ marginTop: 16 }}>
+                FreshFly is a free beta and doesn't process payments yet.
+              </div>
             </div>
-            <div className="jobs-empty-sub">
-              {search || activeCategory !== 'ALL'
-                ? 'Try different keywords or remove filters.'
-                : user?.role === 'CLIENT'
-                ? 'Post your first job to start hiring talented freshers.'
-                : 'Check back soon — new jobs are posted daily.'}
-            </div>
-            {(search || activeCategory !== 'ALL') && (
-              <button className="jobs-post-btn" style={{ marginTop: 16 }}
-                onClick={() => { setSearch(''); setActiveCategory('ALL'); setActiveTier('ALL'); }}>
-                Clear filters
-              </button>
-            )}
-            {!search && activeCategory === 'ALL' && user?.role === 'CLIENT' && (
-              <button className="jobs-post-btn" style={{ marginTop: 16 }}
-                onClick={() => setShowPostForm(true)}>
-                + Post your first job
-              </button>
-            )}
           </div>
-        ) : (
-          <>
-            <div className="jobs-results-count">
-              {jobs.length} job{jobs.length !== 1 ? 's' : ''} found
-              {search && ` for "${search}"`}
-              {activeCategory !== 'ALL' && ` in ${categoryLabels[activeCategory]}`}
-            </div>
-            <div className="jobs-grid">
-              {jobs.map(job => (
-                <div key={job.id} className="job-card">
-                  <div className="job-card-top">
-                    <div className="job-client-info">
-                      <div className="job-client-avatar">
-                        {job.client.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="job-client-name">{job.client.name}</div>
-                        <div className="job-client-verified">Verified client ✓</div>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <span className="job-category-badge">
-                        {categoryLabels[job.category] || job.category}
-                      </span>
-                      <div className="job-tier-badge" style={{
-                        background: `${tierColor[job.tierRequired]}20`,
-                        color: tierColor[job.tierRequired],
-                      }}>
-                        T{job.tierRequired}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="job-title">{job.title}</div>
-                  <div className="job-desc">
-                    {job.description.slice(0, 100)}{job.description.length > 100 ? '...' : ''}
-                  </div>
-                  <div className="job-skills">
-                    {job.skills.split(',').map(s => (
-                      <span key={s} className="job-skill-tag">{s.trim()}</span>
-                    ))}
-                    {job.isRemote && <span className="job-skill-tag job-remote-tag">Remote</span>}
-                  </div>
-                  <div className="job-card-bottom">
-                    <div className="job-budget">₹{job.budget.toLocaleString()}</div>
-                    {user?.role === 'FRESHER' && (
-                      appliedJobIds.includes(job.id) ? (
-                        <span className="job-applied-badge">✓ Applied</span>
-                      ) : (
-                        <button className="job-apply-btn"
-                          onClick={() => { setApplyingJob(job); setApplyError(''); }}>
-                          Apply now
-                        </button>
-                      )
-                    )}
-                    {user?.role === 'CLIENT' && <span className="job-posted-badge">📋 Your listing</span>}
-                    {user?.role === 'MENTOR' && <span className="job-posted-badge">👀 Viewing</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
         )}
       </div>
     </PageLayout>
