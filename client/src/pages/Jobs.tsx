@@ -7,9 +7,11 @@ import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
 import JobsHero from '../components/JobsHero';
 import JobThumb from '../components/JobThumb';
+import { useLocation } from 'react-router-dom';
 import { Button, EmptyState, SkeletonList } from '../components/ui';
 import '../styles/jobs.css';
 import '../styles/jobsboard.css';
+
 
 interface Job {
   id: number;
@@ -93,6 +95,9 @@ export default function Jobs() {
   const isFresher = role === 'FRESHER';
 
   const panelRef = useRef<HTMLElement>(null);
+  const location = useLocation();
+const pendingApplyId = (location.state as { applyJobId?: number } | null)?.applyJobId;
+const handledApply = useRef(false);
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
@@ -156,6 +161,15 @@ export default function Jobs() {
       })
       .catch(console.error);
   }, [isFresher]);
+  useEffect(() => {
+  if (handledApply.current || !pendingApplyId || jobs.length === 0) return;
+  handledApply.current = true;
+  const target = jobs.find(j => j.id === pendingApplyId);
+  if (target) {
+    setApplyingJob(target);
+    setApplyError('');
+  }
+}, [pendingApplyId, jobs]);
 
   const visibleJobs = useMemo(() => {
     const list = filters.remoteOnly ? jobs.filter(j => j.isRemote) : [...jobs];
