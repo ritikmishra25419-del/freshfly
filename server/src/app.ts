@@ -15,6 +15,7 @@ import skillRoutes from "./routes/skillRoutes";
 import badgeRoutes from "./routes/badgeRoutes";
 import adminRoutes from "./routes/adminRoutes";
 import feedbackRoutes from "./routes/feedbackRoutes";
+import dashboardRoutes from "./routes/dashboardRoutes";
 
 dotenv.config();
 const app = express();
@@ -26,6 +27,7 @@ app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/admin", adminRoutes);
 app.use("/api/feedback", feedbackRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
