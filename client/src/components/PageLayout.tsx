@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
-import BetaBanner from './BetaBanner';
+import TopBar from './TopBar';
 import FeedbackButton from './FeedbackButton';
 import '../styles/sidebar.css';
 import '../styles/pagelayout.css';
@@ -16,7 +16,7 @@ export default function PageLayout({ children }: Props) {
     <div className="page-layout">
       <Sidebar />
       <div className="page-content">
-        <BetaBanner />
+        <TopBar />
         {children}
       </div>
       <MobileNav />
