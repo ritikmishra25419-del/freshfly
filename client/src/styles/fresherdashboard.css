@@ -380,3 +380,19 @@
 @media (max-width: 480px) {
   .fd-stats { grid-template-columns: 1fr; }
 }
+/* Day 16 polish: stat cards stack the tag under the label on mid-size screens */
+@media (max-width: 1400px) {
+  .fd-stat {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 8px;
+    align-items: center;
+  }
+  .fd-stat-delta,
+  .fd-stat-link {
+    position: static;
+    grid-column: 2;
+    justify-self: start;
+  }
+}
