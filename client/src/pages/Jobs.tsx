@@ -97,6 +97,7 @@ export default function Jobs() {
   const panelRef = useRef<HTMLElement>(null);
   const location = useLocation();
 const pendingApplyId = (location.state as { applyJobId?: number } | null)?.applyJobId;
+const wantsPost = (location.state as { openPost?: boolean } | null)?.openPost;
 const handledApply = useRef(false);
 
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -170,6 +171,9 @@ const handledApply = useRef(false);
     setApplyError('');
   }
 }, [pendingApplyId, jobs]);
+useEffect(() => {
+  if (wantsPost && isClient) setShowPostForm(true);
+}, [wantsPost, isClient]);
 
   const visibleJobs = useMemo(() => {
     const list = filters.remoteOnly ? jobs.filter(j => j.isRemote) : [...jobs];
