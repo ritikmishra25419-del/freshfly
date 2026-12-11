@@ -206,3 +206,124 @@ export const getFresherDashboard = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: "Something went wrong." });
   }
 };
+export const getClientDashboard = async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.userId },
+      include: { role: true, profile: true },
+    });
+
+    if (!user) return res.status(404).json({ message: "User not found." });
+    if (user.role.name !== "CLIENT") {
+      return res.status(403).json({ message: "The client dashboard is only for clients." });
+    }
+
+    const profile = user.profile as any;
+    const weekAgo = new Date(Date.now() - WEEK_MS);
+
+    const jobs = await prisma.job.findMany({
+      where: { clientId: user.id },
+      include: {
+        applications: {
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            clientRating: true,
+            fresher: { select: { name: true, profile: { select: { tier: true } } } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const allApps = jobs.flatMap(j => j.applications.map(a => ({ ...a, jobTitle: j.title })));
+    const pending = allApps.filter(a => a.status === "PENDING").length;
+    const inProgress = allApps.filter(a => a.status === "ACCEPTED").length;
+    const completedApps = allApps.filter(a => a.status === "COMPLETED");
+    const toRate = completedApps.filter(a => !a.clientRating).length;
+    const reviewedAny = allApps.some(a => a.status !== "PENDING");
+
+    const stats = {
+      jobsPosted: jobs.length,
+      jobsThisWeek: jobs.filter(j => j.createdAt >= weekAgo).length,
+      openJobs: jobs.filter(j => j.status === "OPEN").length,
+      pendingApplicants: pending,
+      inProgress,
+      completed: completedApps.length,
+    };
+
+    const items = [
+      { id: "profile", label: "Add a short bio", done: !!profile?.bio?.trim(), path: "/settings" },
+      { id: "job", label: "Post your first job", done: jobs.length > 0, path: "/jobs" },
+      { id: "review", label: "Review your first applicant", done: reviewedAny, path: "/applications" },
+      { id: "complete", label: "Complete your first job", done: completedApps.length > 0, path: "/applications" },
+    ];
+    const doneCount = items.filter(i => i.done).length;
+    const setup = {
+      percent: Math.round((doneCount / items.length) * 100),
+      done: doneCount,
+      total: items.length,
+      items,
+    };
+
+    const attention = [
+      {
+        id: "pending",
+        label: pending === 1 ? "Applicant waiting for your review" : "Applicants waiting for your review",
+        count: pending,
+        path: "/applications",
+      },
+      {
+        id: "progress",
+        label: inProgress === 1
+          ? "Job in progress. Mark it complete when delivered"
+          : "Jobs in progress. Mark them complete when delivered",
+        count: inProgress,
+        path: "/applications",
+      },
+      {
+        id: "rate",
+        label: toRate === 1 ? "Completed job to rate" : "Completed jobs to rate",
+        count: toRate,
+        path: "/applications",
+      },
+    ].filter(a => a.count > 0);
+
+    const listings = jobs.slice(0, 4).map(j => ({
+      id: j.id,
+      title: j.title,
+      category: j.category,
+      status: j.status,
+      tierRequired: j.tierRequired,
+      budget: j.budget,
+      createdAt: j.createdAt,
+      applicants: j.applications.length,
+      pending: j.applications.filter(a => a.status === "PENDING").length,
+    }));
+
+    const recentApplicants = [...allApps]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 5)
+      .map(a => ({
+        id: a.id,
+        status: a.status,
+        createdAt: a.createdAt,
+        fresherName: a.fresher.name,
+        tier: a.fresher.profile?.tier ?? 1,
+        jobTitle: a.jobTitle,
+      }));
+
+    res.json({
+      profile: { name: user.name },
+      stats,
+      setup,
+      attention,
+      listings,
+      recentApplicants,
+    });
+  } catch (err) {
+    console.error("Client dashboard error:", err);
+    res.status(500).json({ message: "Something went wrong." });
+  }
+};
