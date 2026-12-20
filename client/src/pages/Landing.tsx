@@ -50,7 +50,7 @@ export default function Landing() {
     try {
       const res = await api.post<AuthResponse>('/auth/signup', signupForm);
       login(res.data.token, res.data.user);
-      setTheme(roleDefaultTheme[signupForm.role]);
+     setTheme(roleDefaultTheme(signupForm.role));
       navigate('/choose-theme');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Signup failed. Please try again.');

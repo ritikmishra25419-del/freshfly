@@ -105,6 +105,7 @@ model Job {
   tierRequired Int      @default(1)
   skills      String
   isRemote    Boolean   @default(true)
+   category     String        @default("OTHER")
   status      JobStatus @default(OPEN)
   clientId    Int
   client      User      @relation(fields: [clientId], references: [id])

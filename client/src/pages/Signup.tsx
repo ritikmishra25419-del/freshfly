@@ -27,7 +27,7 @@ export default function Signup() {
     try {
       const res = await api.post<AuthResponse>('/auth/signup', form);
       login(res.data.token, res.data.user);
-      setTheme(roleDefaultTheme[form.role]);
+      setTheme(roleDefaultTheme(form.role));
       navigate('/choose-theme');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Signup failed. Please try again.');

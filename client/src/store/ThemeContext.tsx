@@ -7,7 +7,18 @@ export const themes: { id: Theme; label: string; emoji: string; color: string; d
   { id: 'ocean', label: 'Light', emoji: '☀️', color: '#2563EB', desc: 'Clean and bright (default)' },
   { id: 'midnight', label: 'Dark', emoji: '🌙', color: '#3B82F6', desc: 'Easy on the eyes at night' },
 ];
-
+export function roleDefaultTheme(role?: string): Theme {
+  switch (role?.toUpperCase()) {
+    case 'FRESHER':
+      return 'ocean';
+    case 'CLIENT':
+      return 'midnight';
+    case 'MENTOR':
+      return 'ocean';
+    default:
+      return 'ocean';
+  }
+}
 const STORAGE_KEY = 'freshfly_theme';
 
 const isTheme = (value: unknown): value is Theme =>
