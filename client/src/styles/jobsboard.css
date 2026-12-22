@@ -429,3 +429,51 @@
 @media (prefers-reduced-motion: reduce) {
   .jb-laptop, .jb-float-card { animation: none; }
 }
+
+/* ---------- Day 17: compact mobile Jobs layout ---------- */
+@media (max-width: 768px) {
+  .jb-hero { position: relative; padding: 22px 18px 84px; }
+  .jb-hero-inner { grid-template-columns: 1fr; }
+  .jb-hero-copy { position: relative; z-index: 1; max-width: 62%; }
+  .jb-hero-visual {
+    display: block;
+    position: absolute;
+    right: -14px;
+    bottom: 34px;
+    width: 52%;
+    min-height: 0;
+    z-index: 0;
+  }
+  .jb-hero-quote, .jb-float-card { display: none; }
+  .jb-hero-pill { font-size: 11px; padding: 6px 12px; margin-bottom: 14px; }
+  .jb-hero-title { font-size: 26px; letter-spacing: -0.8px; margin-bottom: 8px; }
+  .jb-hero-sub { font-size: 12.5px; margin-bottom: 16px; }
+  .jb-hero-btn { padding: 11px 20px; font-size: 13px; }
+  .jb-hero-link-label { display: none; }
+  .jb-hero-actions { gap: 10px; flex-wrap: nowrap; }
+
+  .jb-panel { margin: -60px 12px 0; padding: 14px; }
+  .jb-search input { height: 44px; }
+  .jb-ctl { height: 42px; flex: 1; justify-content: center; }
+
+  .jb-card { min-height: 0; padding: 16px; }
+  .jb-card-main { max-width: 100%; min-height: 0; gap: 8px; }
+  .jb-card-head { padding-right: 64px; }
+  .jb-art {
+    display: flex;
+    position: absolute;
+    top: 56px;
+    right: 14px;
+    bottom: auto;
+    width: 72px;
+    height: 62px;
+    background: none;
+  }
+  .jb-art svg { width: 100%; max-height: none; filter: none; }
+  .jb-title, .jb-desc { padding-right: 80px; }
+  .jb-meta { padding-right: 56px; }
+  .jb-cta { position: absolute; right: 14px; bottom: 14px; margin: 0; }
+  .jb-apply { width: 42px; height: 42px; padding: 0; justify-content: center; }
+  .jb-apply-label { display: none; }
+  .jb-cta .jb-done { width: auto; padding: 8px 12px; }
+}

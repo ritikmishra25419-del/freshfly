@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BadgeCheck, Check, ChevronDown, IndianRupee, MapPin, Plus, Search, SearchX, SlidersHorizontal,
+  ArrowRight, BadgeCheck, Check, ChevronDown, IndianRupee, MapPin, Plus, Search, SearchX, SlidersHorizontal,
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
@@ -452,7 +452,7 @@ useEffect(() => {
                             className="jb-apply"
                             onClick={() => { setApplyingJob(job); setApplyError(''); }}
                           >
-                            Apply Now →
+                            <span className="jb-apply-label">Apply Now</span> <ArrowRight size={15} aria-hidden="true" />
                           </button>
                         )
                       ) : (

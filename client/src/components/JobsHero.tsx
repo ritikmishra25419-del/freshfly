@@ -34,10 +34,10 @@ export default function JobsHero({ isClient, onPrimary, onHowItWorks }: Props) {
             <button type="button" className="jb-hero-btn" onClick={onPrimary}>
               {isClient ? 'Post a Job' : 'Explore Jobs'} <ArrowRight size={16} aria-hidden="true" />
             </button>
-            <button type="button" className="jb-hero-link" onClick={onHowItWorks}>
-              <span className="jb-hero-play"><Play size={12} fill="currentColor" aria-hidden="true" /></span>
-              How It Works
-            </button>
+                <button type="button" className="jb-hero-link" onClick={onHowItWorks} aria-label="How it works">
+  <span className="jb-hero-play"><Play size={12} fill="currentColor" aria-hidden="true" /></span>
+  <span className="jb-hero-link-label">How It Works</span>
+</button>
           </div>
         </div>
 
