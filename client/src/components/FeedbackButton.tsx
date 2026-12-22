@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import '../styles/feedback.css';
+import { MessageSquare } from 'lucide-react';
 
 const categories = [
   { value: 'BUG', label: '🐞 Bug' },
@@ -45,7 +46,10 @@ export default function FeedbackButton() {
 
   return (
     <>
-      <button className="fb-fab" onClick={() => setOpen(true)}>💬 Feedback</button>
+          <button className="fb-fab" onClick={() => setOpen(true)} aria-label="Send feedback">
+  <MessageSquare size={16} aria-hidden="true" />
+  <span className="fb-label">Feedback</span>
+</button>
 
       {open && (
         <div className="fb-overlay" onClick={close}>

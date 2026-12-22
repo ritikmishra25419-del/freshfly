@@ -160,3 +160,17 @@
   .fb-overlay { align-items: flex-end; padding: 0; }
   .fb-modal { max-width: 100%; border-radius: 20px 20px 0 0; }
 }
+ .fb-fab { display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 768px) {
+  .fb-label { display: none; }
+  .fb-fab {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+    right: 14px;
+    bottom: 92px;
+  }
+}
