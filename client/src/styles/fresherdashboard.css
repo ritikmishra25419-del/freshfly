@@ -396,3 +396,41 @@
     justify-self: start;
   }
 }
+
+/* ---------- Day 17: mobile layout ---------- */
+@media (max-width: 768px) {
+  /* Hero: text first, artwork underneath in normal flow so nothing overlaps */
+  .fd-hero { display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
+  .fd-hero-copy { max-width: 100%; padding: 22px 20px 0; }
+  .fd-hero-welcome { font-size: 13px; margin-bottom: 8px; }
+  .fd-hero-title { white-space: normal; font-size: 30px; margin-bottom: 8px; }
+  .fd-hero-sub { font-size: 13px; margin-bottom: 16px; }
+  .fd-hero-art {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    max-width: 420px;
+    align-self: flex-end;
+    margin-top: -4px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 30%);
+  }
+
+  /* Profile completion: stack cleanly, no stretched title */
+  .fd-complete { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 14px; padding: 18px; }
+  .fd-complete .fd-card-title { flex-basis: auto; }
+  .fd-complete-body { gap: 14px; }
+  .fd-btn { align-self: flex-start; }
+
+  /* Stats: compact 2 x 2 grid */
+  .fd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fd-stat { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+  .fd-stat-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .fd-stat-icon svg { width: 20px; height: 20px; }
+  .fd-stat-num { font-size: 22px; }
+  .fd-stat-label { font-size: 12px; margin-top: 3px; }
+  .fd-stat-delta, .fd-stat-link { position: static; margin: 0; }
+
+  .fd-section-title { font-size: 16px; }
+}
