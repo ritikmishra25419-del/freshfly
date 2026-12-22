@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ExternalLink, FolderOpen, GitBranch, Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../store/AuthContext';
 import PageLayout from '../components/PageLayout';
-import '../styles/portfolio.css';
+import { Button, EmptyState, Sheet, SkeletonList, useConfirm, useToast } from '../components/ui';
+import '../styles/pagekit.css';
+import '../styles/portfoliopage.css';
 
-interface PortfolioItem {
+interface Project {
   id: number;
   title: string;
   description: string;
@@ -15,7 +18,7 @@ interface PortfolioItem {
   createdAt: string;
 }
 
-interface PortfolioForm {
+interface ProjectForm {
   title: string;
   description: string;
   techStack: string;
@@ -23,226 +26,238 @@ interface PortfolioForm {
   liveUrl: string;
 }
 
-const cardGradients = [
-  'linear-gradient(135deg, #5B5FFF, #818cf8)',
-  'linear-gradient(135deg, #10b981, #6ee7b7)',
-  'linear-gradient(135deg, #f59e0b, #fcd34d)',
-  'linear-gradient(135deg, #ef4444, #fca5a5)',
-  'linear-gradient(135deg, #8b5cf6, #c4b5fd)',
-  'linear-gradient(135deg, #0ea5e9, #7dd3fc)',
-  'linear-gradient(135deg, #f97316, #fdba74)',
-  'linear-gradient(135deg, #ec4899, #f9a8d4)',
+const emptyForm: ProjectForm = { title: '', description: '', techStack: '', githubUrl: '', liveUrl: '' };
+
+const GRADIENTS = [
+  'linear-gradient(135deg, #2563EB, #38BDF8)',
+  'linear-gradient(135deg, #7C3AED, #A78BFA)',
+  'linear-gradient(135deg, #0D9488, #5EEAD4)',
+  'linear-gradient(135deg, #DB2777, #F9A8D4)',
+  'linear-gradient(135deg, #EA580C, #FDBA74)',
+  'linear-gradient(135deg, #4F46E5, #818CF8)',
 ];
-
-const cardSymbols = ['</>', 'API', 'UI', '{}', '#', '✦', '<>', '→'];
-
-const emptyForm: PortfolioForm = {
-  title: '', description: '', techStack: '', githubUrl: '', liveUrl: '',
-};
 
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
   const isFresher = user?.role === 'FRESHER';
 
-  const [items, setItems] = useState<PortfolioItem[]>([]);
+  const [items, setItems] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<PortfolioForm>(emptyForm);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Project | 'new' | null>(null);
+  const [form, setForm] = useState<ProjectForm>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState('');
-  const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
-  const [successMsg, setSuccessMsg] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isFresher) { setLoading(false); return; }
+    if (!isFresher) {
+      setLoading(false);
+      return;
+    }
     api.get('/portfolio/my')
-      .then(res => {
-        const data = res.data as { items: PortfolioItem[] };
-        setItems(data.items);
-      })
+      .then(res => setItems((res.data as { items: Project[] }).items))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [isFresher]);
 
-  const openAddForm = () => { setForm(emptyForm); setEditingId(null); setFormError(''); setShowForm(true); };
-
-  const openEditForm = (item: PortfolioItem) => {
-    setForm({ title: item.title, description: item.description, techStack: item.techStack, githubUrl: item.githubUrl || '', liveUrl: item.liveUrl || '' });
-    setEditingId(item.id); setFormError(''); setShowForm(true);
+  const openNew = () => {
+    setForm(emptyForm);
+    setError('');
+    setEditing('new');
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault(); setFormError(''); setSaving(true);
+  const openEdit = (p: Project) => {
+    setForm({
+      title: p.title,
+      description: p.description,
+      techStack: p.techStack,
+      githubUrl: p.githubUrl || '',
+      liveUrl: p.liveUrl || '',
+    });
+    setError('');
+    setEditing(p);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setSaving(true);
+    setError('');
     try {
-      if (editingId) {
-        const res = await api.put(`/portfolio/${editingId}`, form);
-        const data = res.data as { item: PortfolioItem };
-        setItems(prev => prev.map(i => i.id === editingId ? data.item : i));
-        setSuccessMsg('Project updated!');
-      } else {
+      if (editing === 'new') {
         const res = await api.post('/portfolio', form);
-        const data = res.data as { item: PortfolioItem };
-        setItems(prev => [data.item, ...prev]);
-        setSuccessMsg('Project added to your portfolio!');
+        const item = (res.data as { item: Project }).item;
+        setItems(prev => [item, ...prev]);
+        toast.success('Project added to your portfolio.');
+      } else {
+        const res = await api.put(`/portfolio/${editing.id}`, form);
+        const item = (res.data as { item: Project }).item;
+        setItems(prev => prev.map(p => (p.id === item.id ? item : p)));
+        toast.success('Project updated.');
       }
-      setShowForm(false); setForm(emptyForm); setEditingId(null);
-      setTimeout(() => setSuccessMsg(''), 3000);
+      setEditing(null);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to save project.');
-    } finally { setSaving(false); }
+      setError(err.response?.data?.message || 'Could not save the project.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = async (id: number) => {
+  const remove = async (p: Project) => {
+    const ok = await confirm({
+      title: 'Remove this project?',
+      message: `"${p.title}" will be removed from your portfolio and your Career Passport.`,
+      confirmLabel: 'Remove',
+      danger: true,
+    });
+    if (!ok) return;
     try {
-      await api.delete(`/portfolio/${id}`);
-      setItems(prev => prev.filter(i => i.id !== id));
-      setDeleteConfirm(null);
-      setSuccessMsg('Project removed.');
-      setTimeout(() => setSuccessMsg(''), 3000);
-    } catch (err) { console.error(err); }
+      await api.delete(`/portfolio/${p.id}`);
+      setItems(prev => prev.filter(x => x.id !== p.id));
+      toast.success('Project removed.');
+    } catch {
+      toast.error('Could not remove the project.');
+    }
   };
+
+  if (!isFresher) {
+    return (
+      <PageLayout>
+        <div className="pk-page">
+          <EmptyState
+            icon={<FolderOpen size={28} />}
+            title="Portfolios are built by freshers"
+            description="Freshers add their projects here to show clients what they can build. You can view a fresher's portfolio from their Career Passport."
+            action={<Button onClick={() => navigate('/jobs')}>Browse jobs</Button>}
+          />
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout>
-      <div className="port-main">
-        <div className="port-header">
+      <div className="pk-page">
+        <div className="pk-header">
           <div>
-            <h1 className="port-title">Portfolio</h1>
-            <p className="port-subtitle">
-              {isFresher
-                ? `${items.length} project${items.length !== 1 ? 's' : ''} · visible to clients`
-                : 'Portfolio projects are created by freshers'}
+            <h1 className="pk-title">Portfolio</h1>
+            <p className="pk-subtitle">
+              {items.length} project{items.length === 1 ? '' : 's'}. Clients see these on your Career Passport.
             </p>
           </div>
-          {isFresher && <button className="port-add-btn" onClick={openAddForm}>+ Add project</button>}
+          <Button icon={<Plus size={16} />} onClick={openNew}>Add project</Button>
         </div>
 
-        {successMsg && <div className="port-success-banner">✅ {successMsg}</div>}
-
-        {showForm && (
-          <div className="port-modal-overlay" onClick={() => setShowForm(false)}>
-            <div className="port-modal" onClick={e => e.stopPropagation()}>
-              <button className="port-modal-close" onClick={() => setShowForm(false)}>✕</button>
-              <h2 className="port-modal-title">{editingId ? 'Edit project' : 'Add a project'}</h2>
-              <p className="port-modal-sub">{editingId ? 'Update your project details.' : 'Add a project to show clients what you can build.'}</p>
-              <form onSubmit={handleSave} className="port-form">
-                <div className="port-form-group">
-                  <label>Project title</label>
-                  <input type="text" placeholder="e.g. E-commerce Landing Page"
-                    value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required />
-                </div>
-                <div className="port-form-group">
-                  <label>Description</label>
-                  <textarea rows={3} placeholder="What did you build? What problem does it solve?"
-                    value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required />
-                </div>
-                <div className="port-form-group">
-                  <label>Tech stack (comma separated)</label>
-                  <input type="text" placeholder="e.g. React, Node.js, MySQL"
-                    value={form.techStack} onChange={e => setForm({ ...form, techStack: e.target.value })} required />
-                </div>
-                <div className="port-form-row">
-                  <div className="port-form-group">
-                    <label>GitHub URL (optional)</label>
-                    <input type="url" placeholder="https://github.com/..."
-                      value={form.githubUrl} onChange={e => setForm({ ...form, githubUrl: e.target.value })} />
-                  </div>
-                  <div className="port-form-group">
-                    <label>Live demo URL (optional)</label>
-                    <input type="url" placeholder="https://myproject.com"
-                      value={form.liveUrl} onChange={e => setForm({ ...form, liveUrl: e.target.value })} />
-                  </div>
-                </div>
-                {formError && <div className="port-form-error">{formError}</div>}
-                <button type="submit" className="port-form-submit" disabled={saving}>
-                  {saving ? 'Saving...' : editingId ? 'Update project →' : 'Add to portfolio →'}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {deleteConfirm && (
-          <div className="port-modal-overlay" onClick={() => setDeleteConfirm(null)}>
-            <div className="port-confirm-modal" onClick={e => e.stopPropagation()}>
-              <div className="port-confirm-icon">🗑️</div>
-              <h3 className="port-confirm-title">Remove this project?</h3>
-              <p className="port-confirm-sub">This will permanently remove it from your portfolio.</p>
-              <div className="port-confirm-actions">
-                <button className="port-confirm-delete" onClick={() => handleDelete(deleteConfirm)}>Yes, remove it</button>
-                <button className="port-confirm-cancel" onClick={() => setDeleteConfirm(null)}>Cancel</button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {loading ? (
-          <div className="port-loading">Loading portfolio...</div>
-        ) : !isFresher ? (
-          <div className="port-not-fresher">
-            <div className="port-not-fresher-icon">🗂️</div>
-            <div className="port-not-fresher-title">Portfolio is for freshers</div>
-            <div className="port-not-fresher-sub">
-              {user?.role === 'CLIENT'
-                ? 'Freshers build portfolios here to showcase their work. Browse jobs to find talented freshers.'
-                : 'Freshers use this page to showcase their projects.'}
-            </div>
-            <button className="port-add-btn" style={{ marginTop: 20 }} onClick={() => navigate('/jobs')}>
-              {user?.role === 'CLIENT' ? 'Browse jobs →' : 'Go to jobs →'}
-            </button>
+          <SkeletonList count={3} />
+        ) : items.length === 0 ? (
+          <div className="pk-card">
+            <EmptyState
+              icon={<FolderOpen size={28} />}
+              title="Your portfolio is empty"
+              description="Add your first project. Even a practice project helps clients see what you can do."
+              action={<Button icon={<Plus size={16} />} onClick={openNew}>Add your first project</Button>}
+            />
           </div>
         ) : (
-          <div className="port-grid">
-            {items.map((item, index) => {
-              const gradient = cardGradients[index % cardGradients.length];
-              const symbol = cardSymbols[index % cardSymbols.length];
+          <div className="pf-grid">
+            {items.map(p => {
+              const tags = p.techStack.split(',').map(t => t.trim()).filter(Boolean);
               return (
-                <div key={item.id} className="port-card">
-                  <div className="port-card-header" style={{ background: gradient }}>
-                    <div className="port-card-symbol">{symbol}</div>
-                    <div className="port-card-overlay">
-                      <div className="port-card-overlay-title">{item.title}</div>
-                      <div className="port-card-overlay-links">
-                        {item.githubUrl && (
-                          <a href={item.githubUrl} target="_blank" rel="noreferrer"
-                            className="port-overlay-link" onClick={e => e.stopPropagation()}>GitHub →</a>
+                <article key={p.id} className="pk-card pf-card">
+                  <div className="pf-thumb" style={{ background: GRADIENTS[p.id % GRADIENTS.length] }} aria-hidden="true">
+                    {p.title.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="pf-body">
+                    <h3 className="pf-title">{p.title}</h3>
+                    <p className="pf-desc">{p.description}</p>
+                    <div className="pf-tags">
+                      {tags.slice(0, 5).map((t, i) => <span key={`${t}-${i}`} className="pk-chip">{t}</span>)}
+                    </div>
+                    <div className="pf-foot">
+                      <div className="pf-links">
+                        {p.githubUrl && (
+                          <a className="pf-link" href={p.githubUrl} target="_blank" rel="noreferrer">
+                            <GitBranch size={14} aria-hidden="true" /> Code
+                          </a>
                         )}
-                        {item.liveUrl && (
-                          <a href={item.liveUrl} target="_blank" rel="noreferrer"
-                            className="port-overlay-link" onClick={e => e.stopPropagation()}>Live demo →</a>
+                        {p.liveUrl && (
+                          <a className="pf-link" href={p.liveUrl} target="_blank" rel="noreferrer">
+                            <ExternalLink size={14} aria-hidden="true" /> Live
+                          </a>
                         )}
+                        {!p.githubUrl && !p.liveUrl && <span className="pf-nolinks">No links added</span>}
+                      </div>
+                      <div className="pf-actions">
+                        <button type="button" className="pk-icon-btn" onClick={() => openEdit(p)} aria-label={`Edit ${p.title}`}>
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+                        <button type="button" className="pk-icon-btn danger" onClick={() => remove(p)} aria-label={`Remove ${p.title}`}>
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
                       </div>
                     </div>
                   </div>
-                  <div className="port-card-body">
-                    <div className="port-card-title">{item.title}</div>
-                    <div className="port-card-desc">{item.description}</div>
-                    <div className="port-card-tech">
-                      {item.techStack.split(',').map(t => (
-                        <span key={t} className="port-tech-tag">{t.trim()}</span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="port-card-footer">
-                    <div className="port-card-date">
-                      Added {new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </div>
-                    <div className="port-card-actions">
-                      <button className="port-edit-btn" onClick={() => openEditForm(item)}>✏️ Edit</button>
-                      <button className="port-delete-btn" onClick={() => setDeleteConfirm(item.id)}>🗑️</button>
-                    </div>
-                  </div>
-                </div>
+                </article>
               );
             })}
-            <div className="port-add-card" onClick={openAddForm}>
-              <div className="port-add-card-icon">+</div>
-              <div className="port-add-card-title">Add a project</div>
-              <div className="port-add-card-sub">Even a practice project counts. Clients look at portfolios before hiring.</div>
-            </div>
+
+            <button type="button" className="pf-add" onClick={openNew}>
+              <Plus size={26} aria-hidden="true" />
+              <span className="pf-add-title">Add a project</span>
+              <span className="pf-add-sub">Even a practice project counts. Clients look at portfolios before hiring.</span>
+            </button>
           </div>
+        )}
+
+        {editing && (
+          <Sheet
+            title={editing === 'new' ? 'Add a project' : 'Edit project'}
+            subtitle="Show clients what you can build."
+            onClose={() => setEditing(null)}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+                <Button type="submit" form="project-form" loading={saving}>
+                  {editing === 'new' ? 'Add project' : 'Save changes'}
+                </Button>
+              </>
+            }
+          >
+            <form id="project-form" className="pk-form" onSubmit={save}>
+              <div className="pk-field">
+                <label htmlFor="pf-title">Project title</label>
+                <input id="pf-title" type="text" placeholder="e.g. E-commerce landing page"
+                  value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required />
+              </div>
+              <div className="pk-field">
+                <label htmlFor="pf-desc">Description</label>
+                <textarea id="pf-desc" rows={4} placeholder="What did you build and what was your part?"
+                  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required />
+              </div>
+              <div className="pk-field">
+                <label htmlFor="pf-tech">Tech stack</label>
+                <input id="pf-tech" type="text" placeholder="React, Node.js, MySQL"
+                  value={form.techStack} onChange={e => setForm({ ...form, techStack: e.target.value })} required />
+                <span className="pk-hint">Separate with commas.</span>
+              </div>
+              <div className="pk-form-row">
+                <div className="pk-field">
+                  <label htmlFor="pf-gh">Code link (optional)</label>
+                  <input id="pf-gh" type="url" placeholder="https://github.com/..."
+                    value={form.githubUrl} onChange={e => setForm({ ...form, githubUrl: e.target.value })} />
+                </div>
+                <div className="pk-field">
+                  <label htmlFor="pf-live">Live demo (optional)</label>
+                  <input id="pf-live" type="url" placeholder="https://myproject.com"
+                    value={form.liveUrl} onChange={e => setForm({ ...form, liveUrl: e.target.value })} />
+                </div>
+              </div>
+              {error && <div className="pk-error" role="alert">{error}</div>}
+            </form>
+          </Sheet>
         )}
       </div>
     </PageLayout>
