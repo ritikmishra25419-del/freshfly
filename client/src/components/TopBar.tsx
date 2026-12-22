@@ -34,6 +34,14 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
+      <Link to="/profile" className="topbar-brand" aria-label="FreshFly home">
+        <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <path d="M4 22 L36 6 L26 36 L19 25 Z" fill="var(--primary)" />
+          <path d="M19 25 L36 6 L11 21 Z" fill="var(--secondary)" opacity="0.85" />
+        </svg>
+        <span>FreshFly ✦</span>
+      </Link>
+
       <div className="topbar-notice">
         {noticeVisible && (
           <>
