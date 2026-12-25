@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  Bell, Briefcase, CheckCheck, CircleCheck, CircleX, Rocket, Star, Trophy, UserPlus,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import api from '../services/api';
 import PageLayout from '../components/PageLayout';
-import '../styles/notifications.css';
+import { Button, EmptyState, SkeletonList, useToast } from '../components/ui';
+import '../styles/pagekit.css';
+import '../styles/notificationspage.css';
 
 interface Notification {
   id: number;
@@ -14,124 +20,159 @@ interface Notification {
   createdAt: string;
 }
 
-const typeIcon: Record<string, string> = {
-  APPLICATION_ACCEPTED: '🎉',
-  APPLICATION_REJECTED: '😔',
-  APPLICATION_COMPLETED: '✅',
-  MENTOR_REVIEW: '⭐',
-  TIER_UPGRADE: '🚀',
-  NEW_APPLICANT: '👤',
-  JOB_POSTED: '💼',
-  BADGE_EARNED: '🏆',
+const TYPE_META: Record<string, { icon: LucideIcon; tone: string }> = {
+  APPLICATION_ACCEPTED: { icon: CircleCheck, tone: 'green' },
+  APPLICATION_REJECTED: { icon: CircleX, tone: 'grey' },
+  APPLICATION_COMPLETED: { icon: CheckCheck, tone: 'purple' },
+  MENTOR_REVIEW: { icon: Star, tone: 'amber' },
+  TIER_UPGRADE: { icon: Rocket, tone: 'purple' },
+  NEW_APPLICANT: { icon: UserPlus, tone: 'blue' },
+  JOB_POSTED: { icon: Briefcase, tone: 'blue' },
+  BADGE_EARNED: { icon: Trophy, tone: 'amber' },
 };
+
+const timeAgo = (date: string) => {
+  const mins = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+const groupOf = (date: string) => {
+  const diff = Math.round((startOfDay(new Date()) - startOfDay(new Date(date))) / 86400000);
+  if (diff <= 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return 'Earlier';
+};
+
+// Tells the top bar to refresh its unread dot
+const announceChange = () => window.dispatchEvent(new Event('freshfly:notifications-changed'));
 
 export default function Notifications() {
   const navigate = useNavigate();
+  const toast = useToast();
 
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL');
   const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
     api.get('/notifications')
-      .then(res => {
-        const data = res.data as { notifications: Notification[]; unreadCount: number };
-        setNotifications(data.notifications);
-        setUnreadCount(data.unreadCount);
-      })
+      .then(res => setItems((res.data as { notifications: Notification[] }).notifications))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
-  const markAsRead = async (id: number, link: string | null) => {
-  try {
-    await api.put(`/notifications/${id}/read`);
-    setNotifications(prev =>
-      prev.map(n => n.id === id ? { ...n, read: true } : n)
-    );
-    setUnreadCount(prev => Math.max(0, prev - 1));
-    if (link) navigate(link);
-  } catch (err) {
-    console.error(err);
-  }
-};
+  const unread = items.filter(n => !n.read).length;
+  const shown = filter === 'UNREAD' ? items.filter(n => !n.read) : items;
 
-  const markAllAsRead = async () => {
+  const groups = useMemo(() => {
+    const order = ['Today', 'Yesterday', 'Earlier'];
+    return order
+      .map(label => ({ label, list: shown.filter(n => groupOf(n.createdAt) === label) }))
+      .filter(g => g.list.length > 0);
+  }, [shown]);
+
+  const open = (n: Notification) => {
+    if (!n.read) {
+      setItems(prev => prev.map(x => (x.id === n.id ? { ...x, read: true } : x)));
+      api.put(`/notifications/${n.id}/read`)
+        .then(announceChange)
+        .catch(() => setItems(prev => prev.map(x => (x.id === n.id ? { ...x, read: false } : x))));
+    }
+    if (n.link) navigate(n.link);
+  };
+
+  const markAll = async () => {
     setMarkingAll(true);
     try {
       await api.put('/notifications/read/all');
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-      setUnreadCount(0);
-    } catch (err) {
-      console.error(err);
+      setItems(prev => prev.map(n => ({ ...n, read: true })));
+      announceChange();
+    } catch {
+      toast.error('Could not mark notifications as read.');
     } finally {
       setMarkingAll(false);
     }
   };
 
-  const timeAgo = (date: string) => {
-    const diff = Date.now() - new Date(date).getTime();
-    const mins = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
-  };
-
   return (
     <PageLayout>
-      <div className="notif-main">
-        <div className="notif-header">
+      <div className="pk-page">
+        <div className="pk-header">
           <div>
-            <h1 className="notif-title">
-              Notifications
-              {unreadCount > 0 && (
-                <span className="notif-count-badge">{unreadCount} new</span>
-              )}
-            </h1>
-            <p className="notif-subtitle">Stay up to date with your activity on FreshFly</p>
+            <h1 className="pk-title">Notifications</h1>
+            <p className="pk-subtitle">
+              {unread > 0 ? `${unread} unread` : "You're all caught up"}
+            </p>
           </div>
-          {unreadCount > 0 && (
-            <button className="notif-mark-all-btn"
-              onClick={markAllAsRead} disabled={markingAll}>
-              {markingAll ? 'Marking...' : '✓ Mark all as read'}
-            </button>
+          {unread > 0 && (
+            <Button variant="secondary" size="sm" icon={<CheckCheck size={15} />} loading={markingAll} onClick={markAll}>
+              Mark all read
+            </Button>
           )}
         </div>
 
+        <div className="pk-pills" role="group" aria-label="Filter notifications">
+          <button type="button" className={`pk-pill${filter === 'ALL' ? ' active' : ''}`}
+            aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>
+            All ({items.length})
+          </button>
+          <button type="button" className={`pk-pill${filter === 'UNREAD' ? ' active' : ''}`}
+            aria-pressed={filter === 'UNREAD'} onClick={() => setFilter('UNREAD')}>
+            Unread ({unread})
+          </button>
+        </div>
+
         {loading ? (
-          <div className="notif-loading">Loading notifications...</div>
-        ) : notifications.length === 0 ? (
-          <div className="notif-empty">
-            <div className="notif-empty-icon">🔔</div>
-            <div className="notif-empty-title">No notifications yet</div>
-            <div className="notif-empty-sub">
-              Apply to jobs, get reviews, and complete projects — notifications will appear here.
-            </div>
+          <SkeletonList count={3} />
+        ) : groups.length === 0 ? (
+          <div className="pk-card">
+            <EmptyState
+              icon={<Bell size={28} />}
+              title={filter === 'UNREAD' ? 'No unread notifications' : 'No notifications yet'}
+              description={
+                filter === 'UNREAD'
+                  ? "You've read everything. Nice."
+                  : 'Applications, reviews, badges and tier changes will show up here.'
+              }
+            />
           </div>
         ) : (
-          <div className="notif-list">
-            {notifications.map(notif => (
-              <div
-                key={notif.id}
-                className={`notif-item ${!notif.read ? 'unread' : ''}`}
-               onClick={() => markAsRead(notif.id, notif.link)}
-              >
-                <div className="notif-icon">
-                  {typeIcon[notif.type] || '🔔'}
-                </div>
-                <div className="notif-content">
-                  <div className="notif-item-title">{notif.title}</div>
-                  <div className="notif-item-message">{notif.message}</div>
-                  <div className="notif-item-time">{timeAgo(notif.createdAt)}</div>
-                </div>
-                {!notif.read && <div className="notif-unread-dot" />}
+          groups.map(g => (
+            <section key={g.label} className="nt-group">
+              <div className="nt-group-title">{g.label}</div>
+              <div className="nt-list">
+                {g.list.map(n => {
+                  const meta = TYPE_META[n.type] ?? { icon: Bell, tone: 'blue' };
+                  const Icon = meta.icon;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`nt-item${n.read ? '' : ' unread'}`}
+                      onClick={() => open(n)}
+                    >
+                      <span className={`nt-icon ${meta.tone}`}><Icon size={20} aria-hidden="true" /></span>
+                      <span className="nt-body">
+                        <span className="nt-title">{n.title}</span>
+                        <span className="nt-msg" style={{ display: 'block' }}>{n.message}</span>
+                        <span className="nt-time" style={{ display: 'block' }}>{timeAgo(n.createdAt)}</span>
+                      </span>
+                      {!n.read && <span className="nt-dot" aria-label="Unread" />}
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            </section>
+          ))
         )}
       </div>
     </PageLayout>

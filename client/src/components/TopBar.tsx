@@ -17,15 +17,24 @@ export default function TopBar() {
   });
 
   useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
+  if (!user?.id) return;
+  let cancelled = false;
+
+  const load = () => {
     api.get('/notifications')
       .then(res => {
         if (!cancelled) setUnread((res.data as { unreadCount: number }).unreadCount || 0);
       })
       .catch(() => { /* the bell just stays quiet */ });
-    return () => { cancelled = true; };
-  }, [user?.id, location.pathname]);
+  };
+
+  load();
+  window.addEventListener('freshfly:notifications-changed', load);
+  return () => {
+    cancelled = true;
+    window.removeEventListener('freshfly:notifications-changed', load);
+  };
+}, [user?.id, location.pathname]);
 
   const dismiss = () => {
     try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch { /* ignore */ }
