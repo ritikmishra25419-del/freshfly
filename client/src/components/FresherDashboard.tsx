@@ -8,6 +8,7 @@ import api from '../services/api';
 import JobThumb from './JobThumb';
 import { Button, EmptyState, Skeleton } from './ui';
 import '../styles/fresherdashboard.css';
+import { ROADMAP_TOTAL } from '../data/roadmapData';
 
 interface Summary {
   profile: { name: string; tier: number };
@@ -67,8 +68,7 @@ interface Summary {
   };
 }
 
-// Matches the 3 tracks on the Roadmap page (5 + 4 + 5 steps)
-const ROADMAP_TOTAL = 14;
+
 
 const AVATAR_COLORS = ['#0F172A', '#0D9488', '#4F46E5', '#0EA5E9', '#7C3AED', '#DB2777'];
 
